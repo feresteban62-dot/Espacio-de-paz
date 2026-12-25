@@ -1274,6 +1274,13 @@ a {
   color: var(--text);
 }
 
+.audio-source-hint {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  color: var(--text-muted);
+  opacity: 0.88;
+}
+
 /* 3 barritas suaves animadas en CSS al sonar */
 .eq-bars {
   display: inline-flex;

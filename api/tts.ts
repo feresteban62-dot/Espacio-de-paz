@@ -44,6 +44,15 @@ function isStatusQuery(req: VercelRequestLike): boolean {
   return false;
 }
 
+function isDebugRequested(req: VercelRequestLike, parsedBody: unknown): boolean {
+  if (req.query?.debug === '1' || req.query?.debug === 'true') return true;
+  if (typeof req.url === 'string' && /[?&]debug=(1|true)(?:&|$)/i.test(req.url)) return true;
+  if (parsedBody && typeof parsedBody === 'object' && (parsedBody as { debug?: unknown }).debug === true) {
+    return true;
+  }
+  return false;
+}
+
 export default async function handler(
   req: VercelRequestLike,
   res: VercelResponseLike
@@ -88,7 +97,12 @@ export default async function handler(
     }
   }
 
-  const result = await executeTtsRequest(parsedBody, { env: runtimeEnv, cache: ttsCache });
+  const debug = isDebugRequested(req, parsedBody);
+  const result = await executeTtsRequest(parsedBody, {
+    env: runtimeEnv,
+    cache: ttsCache,
+    debug,
+  });
 
   if (result.ok && result.available && result.audioBuffer) {
     res.setHeader('Content-Type', result.contentType || 'audio/mpeg');
@@ -113,5 +127,6 @@ export default async function handler(
     available: result.available,
     reason: result.reason,
     error: result.error,
+    ...(debug && result.debugError ? { debugError: result.debugError } : {}),
   });
 }

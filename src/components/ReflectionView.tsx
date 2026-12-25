@@ -507,6 +507,13 @@ export function ReflectionView({
                       </span>
                     </div>
 
+                    {audio.activeDriver === 'web_speech' && (
+                      <span className="audio-source-hint">
+                        Voz local del dispositivo
+                        {showDebugInfo && audio.lastDebugError ? ` · ${audio.lastDebugError}` : ''}
+                      </span>
+                    )}
+
                     {audio.progress.ratio > 0 && (
                       <div className="audio-progress-track" aria-hidden="true">
                         <div

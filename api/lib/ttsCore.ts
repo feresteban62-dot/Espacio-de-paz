@@ -1,5 +1,5 @@
 export const MAX_TTS_TEXT_LENGTH = 1600;
-export const TTS_TIMEOUT_MS = 15_000;
+export const TTS_TIMEOUT_MS = 16_000;
 
 export type TtsProviderKind = 'openai_compatible' | 'gemini';
 
@@ -20,6 +20,7 @@ export interface TtsAudioResult {
   cached?: boolean;
   error?: string;
   reason?: string;
+  debugError?: string;
 }
 
 interface TtsCacheEntry {
@@ -99,27 +100,43 @@ export class InMemoryTtsCache {
   }
 }
 
+function resolveReusableGeminiKey(env: Record<string, string | undefined>): string {
+  const primaryBase = (env.PRIMARY_API_BASE_URL || '').trim().toLowerCase();
+  const primaryKey = (env.PRIMARY_API_KEY || '').trim();
+  if (primaryKey && primaryBase.includes('generativelanguage.googleapis.com')) {
+    return primaryKey;
+  }
+  const backupBase = (env.BACKUP_API_BASE_URL || '').trim().toLowerCase();
+  const backupKey = (env.BACKUP_API_KEY || '').trim();
+  if (backupKey && backupBase.includes('generativelanguage.googleapis.com')) {
+    return backupKey;
+  }
+  return '';
+}
+
 /**
  * Lee la configuración TTS estrictamente desde variables de entorno.
  * Nunca fija claves ni modelos obsoletos hardcodeados.
+ * Normaliza rutas comunes de Gemini (quita `/openai` y `models/`) y permite
+ * reutilizar la clave de Gemini ya configurada si se define `TTS_MODEL` para Gemini.
  */
 export function resolveTtsConfig(
   env: Record<string, string | undefined>
 ): TtsConfig | null {
   const rawProvider = (env.TTS_PROVIDER || '').trim().toLowerCase();
-  const apiKey = (env.TTS_API_KEY || '').trim();
-  const model = (env.TTS_MODEL || '').trim();
+  let model = (env.TTS_MODEL || '').trim();
   const voice = (env.TTS_VOICE || '').trim();
   let baseUrl = (env.TTS_API_BASE_URL || '').trim().replace(/\/+$/, '');
 
-  if (!apiKey || !model) {
+  if (!model) {
     return null;
   }
 
+  const looksLikeGeminiModel = /^models\/gemini|^gemini/i.test(model);
   const provider: TtsProviderKind | null =
     rawProvider === 'openai_compatible' || rawProvider === 'gemini'
       ? rawProvider
-      : baseUrl.includes('generativelanguage.googleapis.com')
+      : baseUrl.includes('generativelanguage.googleapis.com') || looksLikeGeminiModel
         ? 'gemini'
         : baseUrl
           ? 'openai_compatible'
@@ -129,12 +146,26 @@ export function resolveTtsConfig(
     return null;
   }
 
-  if (!baseUrl) {
-    if (provider === 'gemini') {
+  let apiKey = (env.TTS_API_KEY || '').trim();
+  if (!apiKey && provider === 'gemini') {
+    apiKey = resolveReusableGeminiKey(env);
+  }
+  if (!apiKey) {
+    return null;
+  }
+
+  if (provider === 'gemini') {
+    if (model.startsWith('models/')) {
+      model = model.slice('models/'.length);
+    }
+    if (!baseUrl) {
       baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
     } else {
-      return null;
+      // Evitar 404 si alguien pegó el endpoint compatible con OpenAI (.../v1beta/openai)
+      baseUrl = baseUrl.replace(/\/openai(?:\/chat\/completions)?$/i, '');
     }
+  } else if (!baseUrl) {
+    return null;
   }
 
   return {
@@ -199,12 +230,38 @@ function decodeBase64ToUint8Array(base64: string): Uint8Array {
   return bytes;
 }
 
+function extractShortTtsError(rawBody: string): string {
+  const clean = rawBody.replace(/\s+/g, ' ').trim();
+  if (!clean) return 'sin detalle';
+  try {
+    const parsed = JSON.parse(clean) as { error?: { message?: string } | string; message?: string };
+    if (typeof parsed.error === 'string' && parsed.error.trim()) {
+      return parsed.error.trim().slice(0, 180);
+    }
+    if (parsed.error && typeof parsed.error === 'object' && typeof parsed.error.message === 'string') {
+      return parsed.error.message.trim().slice(0, 180);
+    }
+    if (typeof parsed.message === 'string' && parsed.message.trim()) {
+      return parsed.message.trim().slice(0, 180);
+    }
+  } catch {
+    // Cuerpo no JSON
+  }
+  return clean.slice(0, 180);
+}
+
+interface SynthAttemptResult {
+  audioBuffer?: Uint8Array;
+  contentType?: string;
+  errorDetail?: string;
+}
+
 async function synthesizeOpenAiCompatible(
   cfg: TtsConfig,
   text: string,
   fetchImpl: typeof fetch,
   timeoutMs: number
-): Promise<{ audioBuffer: Uint8Array; contentType: string } | null> {
+): Promise<SynthAttemptResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -219,7 +276,11 @@ async function synthesizeOpenAiCompatible(
       body.voice = cfg.voice;
     }
 
-    const res = await fetchImpl(`${cfg.baseUrl}/audio/speech`, {
+    const endpoint = cfg.baseUrl.endsWith('/audio/speech')
+      ? cfg.baseUrl
+      : `${cfg.baseUrl}/audio/speech`;
+
+    const res = await fetchImpl(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -229,18 +290,30 @@ async function synthesizeOpenAiCompatible(
       signal: controller.signal,
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const rawErr = await res.text().catch(() => '');
+      return { errorDetail: `HTTP ${res.status}: ${extractShortTtsError(rawErr)}` };
+    }
 
     const arrBuf = await res.arrayBuffer();
-    if (!arrBuf || arrBuf.byteLength === 0) return null;
+    if (!arrBuf || arrBuf.byteLength === 0) {
+      return { errorDetail: 'respuesta de audio vacía' };
+    }
 
     const contentType = res.headers.get('content-type') || 'audio/mpeg';
     return {
       audioBuffer: new Uint8Array(arrBuf),
       contentType,
     };
-  } catch {
-    return null;
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    return {
+      errorDetail: isAbort
+        ? `timeout tras ${timeoutMs}ms`
+        : err instanceof Error
+          ? err.message.slice(0, 160)
+          : 'error de red',
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -251,7 +324,7 @@ async function synthesizeGemini(
   text: string,
   fetchImpl: typeof fetch,
   timeoutMs: number
-): Promise<{ audioBuffer: Uint8Array; contentType: string } | null> {
+): Promise<SynthAttemptResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -292,7 +365,10 @@ async function synthesizeGemini(
       signal: controller.signal,
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const rawErr = await res.text().catch(() => '');
+      return { errorDetail: `HTTP ${res.status}: ${extractShortTtsError(rawErr)}` };
+    }
 
     const json = (await res.json()) as {
       candidates?: Array<{
@@ -306,7 +382,9 @@ async function synthesizeGemini(
 
     const inlineData = json?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)
       ?.inlineData;
-    if (!inlineData?.data) return null;
+    if (!inlineData?.data) {
+      return { errorDetail: 'respuesta Gemini sin pista de audio' };
+    }
 
     const rawBytes = decodeBase64ToUint8Array(inlineData.data);
     const mime = (inlineData.mimeType || 'audio/mpeg').toLowerCase();
@@ -324,8 +402,15 @@ async function synthesizeGemini(
       audioBuffer: rawBytes,
       contentType: inlineData.mimeType || 'audio/mpeg',
     };
-  } catch {
-    return null;
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    return {
+      errorDetail: isAbort
+        ? `timeout tras ${timeoutMs}ms`
+        : err instanceof Error
+          ? err.message.slice(0, 160)
+          : 'error de red',
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -342,6 +427,7 @@ export async function executeTtsRequest(
     fetchImpl?: typeof fetch;
     timeoutMs?: number;
     cache?: InMemoryTtsCache;
+    debug?: boolean;
   }
 ): Promise<TtsAudioResult> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -349,6 +435,7 @@ export async function executeTtsRequest(
   }
 
   const reqObj = body as Record<string, unknown>;
+  const includeDebug = Boolean(options.debug || reqObj.debug === true);
   const rawText = typeof reqObj.text === 'string' ? reqObj.text.trim() : '';
 
   if (!rawText) {
@@ -371,6 +458,9 @@ export async function executeTtsRequest(
       available: false,
       status: 200,
       reason: 'tts_not_configured',
+      ...(includeDebug
+        ? { debugError: 'Falta configurar TTS_MODEL (y TTS_API_KEY / TTS_API_BASE_URL)' }
+        : {}),
     };
   }
 
@@ -392,30 +482,34 @@ export async function executeTtsRequest(
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? TTS_TIMEOUT_MS;
 
-  const audio =
+  const attempt =
     cfg.provider === 'gemini'
       ? await synthesizeGemini(cfg, rawText, fetchImpl, timeoutMs)
       : await synthesizeOpenAiCompatible(cfg, rawText, fetchImpl, timeoutMs);
 
-  if (!audio) {
+  if (!attempt.audioBuffer || !attempt.contentType) {
     return {
       ok: true,
       available: false,
       status: 200,
       reason: 'tts_unavailable',
+      ...(includeDebug && attempt.errorDetail
+        ? { debugError: `${cfg.provider} (${cfg.model}): ${attempt.errorDetail}` }
+        : {}),
     };
   }
 
+  const entry = { audioBuffer: attempt.audioBuffer, contentType: attempt.contentType };
   if (options.cache && cacheHash) {
-    options.cache.set(cacheHash, audio);
+    options.cache.set(cacheHash, entry);
   }
 
   return {
     ok: true,
     available: true,
     status: 200,
-    audioBuffer: audio.audioBuffer,
-    contentType: audio.contentType,
+    audioBuffer: entry.audioBuffer,
+    contentType: entry.contentType,
     cached: false,
   };
 }

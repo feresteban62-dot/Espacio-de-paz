@@ -14,6 +14,7 @@ import {
   executeTtsRequest,
   InMemoryTtsCache,
   MAX_TTS_TEXT_LENGTH,
+  resolveTtsConfig,
   wrapPcm16AsWav,
 } from '../api/lib/ttsCore.ts';
 import ttsHandler from '../api/tts.ts';
@@ -27,6 +28,7 @@ import {
   selectBestSpanishVoice,
   selectMobileSpanishVoice,
   splitTextIntoSpeechChunks,
+  truncateForCloudTts,
 } from '../src/services/audio.ts';
 import {
   findPopularVerseNote,
@@ -505,6 +507,41 @@ test('18. Seguridad y contrato de api/tts.ts y api/lib/ttsCore.ts (métodos, lí
   const usableMobile = listUsableSpanishVoices(mobileVoices, true);
   assert.equal(usableMobile.length, 3);
   assert.equal(usableMobile.some((u) => u.option.voiceURI === 'helena'), false);
+
+  // Gemini TTS: normaliza /openai y models/, reutiliza PRIMARY_API_KEY de Gemini si TTS_MODEL está definido
+  const geminiCfg = resolveTtsConfig({
+    PRIMARY_API_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    PRIMARY_API_KEY: 'gemini-key',
+    TTS_PROVIDER: 'gemini',
+    TTS_API_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    TTS_MODEL: 'models/gemini-2.5-flash-preview-tts',
+    TTS_VOICE: 'Aoede',
+  });
+  assert.ok(geminiCfg);
+  assert.equal(geminiCfg.provider, 'gemini');
+  assert.equal(geminiCfg.baseUrl, 'https://generativelanguage.googleapis.com/v1beta');
+  assert.equal(geminiCfg.model, 'gemini-2.5-flash-preview-tts');
+  assert.equal(geminiCfg.apiKey, 'gemini-key');
+
+  // Con debug: true devuelve detalle corto del fallo TTS sin loggear el texto
+  const failedTts = await executeTtsRequest(
+    { text: 'Paz para hoy.', debug: true },
+    {
+      env: openAiEnv,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    }
+  );
+  assert.equal(failedTts.available, false);
+  assert.ok(failedTts.debugError && failedTts.debugError.includes('HTTP 429'));
+  assert.ok(failedTts.debugError.includes('Quota exceeded'));
+
+  // Recorte limpio por límite de oración/palabra para /api/tts
+  const trimmed = truncateForCloudTts('Primera frase tranquila. Segunda frase demasiado larga para el corte.', 35);
+  assert.equal(trimmed, 'Primera frase tranquila.');
 
   // Envoltorio PCM -> WAV produce cabecera RIFF/WAVE válida
   const wav = wrapPcm16AsWav(new Uint8Array([0, 0, 1, 0]), 24000, 1);

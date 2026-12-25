@@ -41,11 +41,13 @@ export interface AudioVoiceOption {
 export interface AudioStatusSnapshot {
   state: AudioPlaybackState;
   activeDriver: 'html_audio' | 'web_speech' | null;
+  playbackSource: 'cloud_tts' | 'static_mp3' | 'web_speech' | null;
   progress: AudioProgress;
   supportsPause: boolean;
   capabilities: AudioCapabilities;
   availableVoices: AudioVoiceOption[];
   selectedVoiceURI: string | null;
+  lastDebugError: string | null;
 }
 
 export interface PlayAudioRequest {
@@ -83,10 +85,31 @@ export const DEFAULT_SPEECH_RATE = 0.93;
 export const DEFAULT_SPEECH_PITCH = 0.96;
 const DEFAULT_MAX_CHUNK_LENGTH = 175;
 const MAX_CLOUD_TTS_CHARS = 1580;
-const CLOUD_TTS_FETCH_TIMEOUT_MS = 18_000;
+const CLOUD_TTS_FETCH_TIMEOUT_MS = 19_000;
 // WAV silencioso mínimo de 1 muestra para desbloquear <audio> en iOS Safari dentro del gesto de usuario
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+/**
+ * Recorta texto largo para /api/tts respetando el último límite de oración o palabra
+ * para evitar cortes bruscos a mitad de palabra en la locución neuronal.
+ */
+export function truncateForCloudTts(raw: string, maxChars = MAX_CLOUD_TTS_CHARS): string {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxChars) return clean;
+  const slice = clean.slice(0, maxChars);
+  const lastSentence = Math.max(
+    slice.lastIndexOf('. '),
+    slice.lastIndexOf('! '),
+    slice.lastIndexOf('? '),
+    slice.lastIndexOf('… ')
+  );
+  if (lastSentence >= Math.floor(maxChars * 0.6)) {
+    return slice.slice(0, lastSentence + 1).trim();
+  }
+  const lastSpace = slice.lastIndexOf(' ');
+  return (lastSpace > 40 ? slice.slice(0, lastSpace) : slice).trim();
+}
 
 const ROBOTIC_VOICE_BLOCKLIST = [
   'microsoft helena',
@@ -490,6 +513,8 @@ function isMobileBrowser(): boolean {
 export class HybridAudioReader implements AudioReaderEngine {
   private state: AudioPlaybackState = 'idle';
   private activeDriver: 'html_audio' | 'web_speech' | null = null;
+  private playbackSource: 'cloud_tts' | 'static_mp3' | 'web_speech' | null = null;
+  private lastDebugError: string | null = null;
   private audioEl: HTMLAudioElement | null = null;
   private unlockedAudioEl: HTMLAudioElement | null = null;
   private activeFetchController: AbortController | null = null;
@@ -504,6 +529,7 @@ export class HybridAudioReader implements AudioReaderEngine {
   private usableVoices: Array<{ voice: SpeechSynthesisVoice; option: AudioVoiceOption }> = [];
   private preferredVoiceURI: string | null = loadPreferredVoiceURI();
   private cloudTtsAvailable = false;
+  private remoteInitPromise: Promise<void> | null = null;
   private manifestLoaded = false;
   private staticReflections: Record<string, string> = {};
   private cloudAudioCache = new Map<string, string>();
@@ -513,7 +539,7 @@ export class HybridAudioReader implements AudioReaderEngine {
     this.useChunkPauseMode = isMobileBrowser();
     this.initBrowserVoices();
     this.initCacheCleanup();
-    void this.initRemoteCapabilities();
+    this.remoteInitPromise = this.initRemoteCapabilities();
   }
 
   private initCacheCleanup(): void {
@@ -548,6 +574,7 @@ export class HybridAudioReader implements AudioReaderEngine {
         audio.ontimeupdate = null;
         audio.onended = null;
         audio.onerror = null;
+        audio.muted = true;
         audio.src = SILENT_WAV_DATA_URI;
         const p = audio.play();
         if (p && typeof p.then === 'function') {
@@ -726,6 +753,7 @@ export class HybridAudioReader implements AudioReaderEngine {
     return {
       state: this.state,
       activeDriver: this.activeDriver,
+      playbackSource: this.playbackSource,
       progress: {
         currentChunk:
           this.chunks.length > 0 ? Math.min(this.currentIndex + 1, this.chunks.length) : 0,
@@ -740,6 +768,7 @@ export class HybridAudioReader implements AudioReaderEngine {
       },
       availableVoices: this.usableVoices.map((u) => u.option),
       selectedVoiceURI: activeUri,
+      lastDebugError: this.lastDebugError,
     };
   }
 
@@ -761,6 +790,24 @@ export class HybridAudioReader implements AudioReaderEngine {
   async play(request: PlayAudioRequest): Promise<void> {
     this.stop();
     const mySession = this.sessionId;
+    this.lastDebugError = null;
+
+    // Desbloquear <audio> síncronamente dentro del gesto de usuario antes de cualquier await (iOS Safari)
+    const fullTextPreview = truncateForCloudTts(request.segments.join('\n\n'));
+    const cacheKeyPreview = fullTextPreview ? hashTextKey(fullTextPreview) : '';
+    const mayUseNetworkAudio = request.kind !== 'bible_chapter';
+    if (mayUseNetworkAudio) {
+      this.unlockAudioElementSync(Boolean(fullTextPreview && !this.cloudAudioCache.has(cacheKeyPreview)));
+    }
+
+    // Si aún está verificando /api/tts?status=1 al cargar la app, esperar brevemente para no perder voz neural
+    if (!this.manifestLoaded && this.remoteInitPromise && mayUseNetworkAudio) {
+      await Promise.race([
+        this.remoteInitPromise,
+        new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+      ]);
+      if (mySession !== this.sessionId) return;
+    }
 
     const staticUrl = this.getStaticUrlFor(request.fallbackId);
     const strategy = resolveAudioStrategy({
@@ -774,9 +821,9 @@ export class HybridAudioReader implements AudioReaderEngine {
     if (strategy === 'none') return;
 
     if (strategy === 'static_mp3' && staticUrl) {
-      const ok = await this.playHtmlAudioUrl(staticUrl, mySession);
+      const ok = await this.playHtmlAudioUrl(staticUrl, mySession, 'static_mp3');
       if (ok || mySession !== this.sessionId) return;
-      // Si el MP3 falló por red, intentar nube o voz natural
+      // Si el MP3 falló por red, intentar voz neural o voz local
       if (this.isCloudAllowedNow()) {
         const cloudOk = await this.playCloudTts(request.segments, mySession);
         if (cloudOk || mySession !== this.sessionId) return;
@@ -788,20 +835,11 @@ export class HybridAudioReader implements AudioReaderEngine {
     }
 
     if (strategy === 'cloud_tts') {
-      const fullText = request.segments
-        .join('\n\n')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, MAX_CLOUD_TTS_CHARS);
-      const cacheKey = fullText ? hashTextKey(fullText) : '';
-      // Desbloquear <audio> síncronamente antes del await fetch('/api/tts') para iOS Safari
-      this.unlockAudioElementSync(Boolean(fullText && !this.cloudAudioCache.has(cacheKey)));
-
       const cloudOk = await this.playCloudTts(request.segments, mySession);
       if (cloudOk || mySession !== this.sessionId) return;
       // Respaldo limpio si /api/tts falla
       if (request.kind === 'fallback_reflection' && staticUrl) {
-        const mp3Ok = await this.playHtmlAudioUrl(staticUrl, mySession);
+        const mp3Ok = await this.playHtmlAudioUrl(staticUrl, mySession, 'static_mp3');
         if (mp3Ok || mySession !== this.sessionId) return;
       }
       if (this.hasNaturalVoice()) {
@@ -815,28 +853,43 @@ export class HybridAudioReader implements AudioReaderEngine {
     }
   }
 
+  private isAudioDebugMode(): boolean {
+    if (typeof import.meta !== 'undefined' && (import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
+      return true;
+    }
+    if (typeof window !== 'undefined') {
+      const val = new URLSearchParams(window.location.search).get('debug');
+      return val === '1' || val === 'true';
+    }
+    return false;
+  }
+
   private async playCloudTts(segments: string[], activeSession: number): Promise<boolean> {
-    const fullText = segments.join('\n\n').replace(/\s+/g, ' ').trim().slice(0, MAX_CLOUD_TTS_CHARS);
+    const fullText = truncateForCloudTts(segments.join('\n\n'));
     if (!fullText) return false;
 
     const cacheKey = hashTextKey(fullText);
     const cachedBlobUrl = this.cloudAudioCache.get(cacheKey);
     if (cachedBlobUrl) {
-      return await this.playHtmlAudioUrl(cachedBlobUrl, activeSession);
+      return await this.playHtmlAudioUrl(cachedBlobUrl, activeSession, 'cloud_tts');
     }
 
     this.state = 'loading';
     this.emit();
 
+    const debugMode = this.isAudioDebugMode();
     const controller = new AbortController();
     this.activeFetchController = controller;
     const timeoutId = setTimeout(() => controller.abort(), CLOUD_TTS_FETCH_TIMEOUT_MS);
 
     try {
-      const res = await fetch('/api/tts', {
+      const res = await fetch(debugMode ? '/api/tts?debug=1' : '/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: fullText }),
+        body: JSON.stringify({
+          text: fullText,
+          ...(debugMode ? { debug: true } : {}),
+        }),
         signal: controller.signal,
       });
 
@@ -844,6 +897,13 @@ export class HybridAudioReader implements AudioReaderEngine {
 
       const ct = (res.headers.get('content-type') || '').toLowerCase();
       if (!res.ok || !ct.startsWith('audio/')) {
+        if (debugMode && ct.includes('application/json')) {
+          const errJson = (await res.json().catch(() => ({}))) as {
+            debugError?: string;
+            reason?: string;
+          };
+          this.lastDebugError = errJson.debugError || errJson.reason || `HTTP ${res.status}`;
+        }
         this.state = 'idle';
         this.emit();
         return false;
@@ -861,9 +921,17 @@ export class HybridAudioReader implements AudioReaderEngine {
       incrementDailyTtsUsage();
       this.emit();
 
-      return await this.playHtmlAudioUrl(objectUrl, activeSession);
-    } catch {
+      return await this.playHtmlAudioUrl(objectUrl, activeSession, 'cloud_tts');
+    } catch (err) {
       if (activeSession === this.sessionId) {
+        if (debugMode) {
+          this.lastDebugError =
+            err instanceof Error
+              ? err.name === 'AbortError'
+                ? `timeout TTS (${CLOUD_TTS_FETCH_TIMEOUT_MS}ms)`
+                : err.message
+              : 'error de red TTS';
+        }
         this.state = 'idle';
         this.emit();
       }
@@ -876,17 +944,23 @@ export class HybridAudioReader implements AudioReaderEngine {
     }
   }
 
-  private async playHtmlAudioUrl(url: string, activeSession: number): Promise<boolean> {
+  private async playHtmlAudioUrl(
+    url: string,
+    activeSession: number,
+    sourceKind: 'cloud_tts' | 'static_mp3' = 'cloud_tts'
+  ): Promise<boolean> {
     if (typeof Audio === 'undefined' || activeSession !== this.sessionId) return false;
 
     const audio = this.unlockAudioElementSync(false) ?? new Audio();
     audio.preload = 'auto';
+    audio.muted = false;
     audio.ontimeupdate = null;
     audio.onended = null;
     audio.onerror = null;
     audio.src = url;
     this.audioEl = audio;
     this.activeDriver = 'html_audio';
+    this.playbackSource = sourceKind;
     this.htmlAudioRatio = 0;
     this.chunks = [];
     this.currentIndex = 0;
@@ -903,6 +977,7 @@ export class HybridAudioReader implements AudioReaderEngine {
       if (activeSession !== this.sessionId) return;
       this.state = 'idle';
       this.activeDriver = null;
+      this.playbackSource = null;
       this.audioEl = null;
       this.htmlAudioRatio = 0;
       this.emit();
@@ -912,6 +987,7 @@ export class HybridAudioReader implements AudioReaderEngine {
       if (activeSession !== this.sessionId) return;
       this.state = 'idle';
       this.activeDriver = null;
+      this.playbackSource = null;
       this.audioEl = null;
       this.emit();
     };
@@ -929,6 +1005,7 @@ export class HybridAudioReader implements AudioReaderEngine {
       if (activeSession === this.sessionId) {
         this.state = 'idle';
         this.activeDriver = null;
+        this.playbackSource = null;
         this.audioEl = null;
         this.emit();
       }
@@ -944,6 +1021,7 @@ export class HybridAudioReader implements AudioReaderEngine {
     if (prepared.length === 0) return;
 
     this.activeDriver = 'web_speech';
+    this.playbackSource = 'web_speech';
     this.chunks = prepared;
     this.currentIndex = 0;
     this.state = 'playing';
@@ -1089,6 +1167,7 @@ export class HybridAudioReader implements AudioReaderEngine {
     this.sessionId += 1;
     this.state = 'idle';
     this.activeDriver = null;
+    this.playbackSource = null;
     this.htmlAudioRatio = 0;
     this.chunks = [];
     this.currentIndex = 0;
