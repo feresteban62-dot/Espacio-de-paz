@@ -472,58 +472,81 @@ export function ReflectionView({
                 role="region"
                 aria-label="Reproductor de voz"
               >
-                <button
-                  type="button"
-                  className="audio-play-circle"
-                  onClick={() => {
-                    if (audio.state === 'playing') audio.pause();
-                    else if (audio.state === 'paused') audio.resume();
-                  }}
-                  disabled={audio.state === 'loading'}
-                  aria-label={audio.state === 'playing' ? 'Pausar lectura' : 'Reanudar lectura'}
-                >
-                  {audio.state === 'playing' ? <PauseIcon size={17} /> : <PlayIcon size={17} />}
-                </button>
+                <div className="audio-capsule-main">
+                  <button
+                    type="button"
+                    className="audio-play-circle"
+                    data-paused={audio.state !== 'playing' ? 'true' : 'false'}
+                    onClick={() => {
+                      if (audio.state === 'playing') audio.pause();
+                      else if (audio.state === 'paused') audio.resume();
+                    }}
+                    disabled={audio.state === 'loading'}
+                    aria-label={audio.state === 'playing' ? 'Pausar lectura' : 'Reanudar lectura'}
+                  >
+                    {audio.state === 'playing' ? <PauseIcon size={17} /> : <PlayIcon size={17} />}
+                  </button>
 
-                <div className="audio-capsule-meta">
-                  <div className="audio-capsule-status">
-                    <span
-                      className="eq-bars"
-                      data-playing={audio.state === 'playing' ? 'true' : 'false'}
-                      aria-hidden="true"
-                    >
-                      <span className="eq-bar" />
-                      <span className="eq-bar" />
-                      <span className="eq-bar" />
-                    </span>
-                    <span>
-                      {audio.state === 'loading'
-                        ? 'Preparando voz…'
-                        : audio.state === 'playing'
-                          ? 'Escuchando…'
-                          : 'En pausa'}
-                    </span>
+                  <div className="audio-capsule-meta">
+                    <div className="audio-capsule-status">
+                      <span
+                        className="eq-bars"
+                        data-playing={audio.state === 'playing' ? 'true' : 'false'}
+                        aria-hidden="true"
+                      >
+                        <span className="eq-bar" />
+                        <span className="eq-bar" />
+                        <span className="eq-bar" />
+                      </span>
+                      <span>
+                        {audio.state === 'loading'
+                          ? 'Preparando voz…'
+                          : audio.state === 'playing'
+                            ? 'Escuchando…'
+                            : 'En pausa'}
+                      </span>
+                    </div>
+
+                    {audio.progress.ratio > 0 && (
+                      <div className="audio-progress-track" aria-hidden="true">
+                        <div
+                          className="audio-progress-fill"
+                          style={{ width: `${Math.round(audio.progress.ratio * 100)}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
 
-                  {audio.progress.ratio > 0 && (
-                    <div className="audio-progress-track" aria-hidden="true">
-                      <div
-                        className="audio-progress-fill"
-                        style={{ width: `${Math.round(audio.progress.ratio * 100)}%` }}
-                      />
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    className="audio-stop-btn"
+                    onClick={() => audio.stop()}
+                    aria-label="Detener lectura"
+                  >
+                    <StopIcon size={14} />
+                    <span>Detener</span>
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  className="audio-stop-btn"
-                  onClick={() => audio.stop()}
-                  aria-label="Detener lectura"
-                >
-                  <StopIcon size={15} />
-                  <span>Detener</span>
-                </button>
+                {audio.activeDriver === 'web_speech' && audio.availableVoices.length >= 2 && (
+                  <div className="audio-voice-row">
+                    <label htmlFor={`voice-select-${idx}`} className="audio-voice-label">
+                      Voz
+                    </label>
+                    <select
+                      id={`voice-select-${idx}`}
+                      className="audio-voice-select"
+                      value={audio.selectedVoiceURI ?? ''}
+                      onChange={(e) => audio.setPreferredVoice(e.target.value || null)}
+                    >
+                      {audio.availableVoices.map((v) => (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          {v.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             )}
 

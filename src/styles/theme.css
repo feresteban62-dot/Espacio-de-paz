@@ -1204,17 +1204,36 @@ a {
   background-color: var(--surface-glass);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  padding: 0.45rem 0.6rem 0.45rem 0.5rem;
+  border: 1px solid rgba(154, 111, 50, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 6px 20px -12px rgba(42, 36, 31, 0.14);
+  border-radius: 24px;
+  padding: 0.52rem 0.65rem 0.52rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+:root[data-theme='night'] .audio-capsule {
+  border-color: rgba(216, 176, 108, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 8px 24px -12px rgba(0, 0, 0, 0.45);
+}
+
+.audio-capsule-main {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.7rem;
 }
 
 .audio-play-circle {
   width: 44px;
   height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 50%;
   background-color: var(--accent);
   color: #FDFBF7;
@@ -1222,6 +1241,15 @@ a {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: opacity 0.16s ease, transform 0.14s ease;
+}
+
+.audio-play-circle[data-paused='true'] svg {
+  margin-left: 2px;
+}
+
+.audio-play-circle:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 :root[data-theme='night'] .audio-play-circle {
@@ -1233,15 +1261,16 @@ a {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.32rem;
 }
 
 .audio-capsule-status {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.48rem;
   font-size: 0.88rem;
   font-weight: 500;
+  line-height: 1.2;
   color: var(--text);
 }
 
@@ -1251,6 +1280,7 @@ a {
   align-items: flex-end;
   gap: 2.5px;
   height: 13px;
+  flex-shrink: 0;
 }
 
 .eq-bar {
@@ -1283,10 +1313,14 @@ a {
 
 .audio-progress-track {
   width: 100%;
-  height: 3px;
-  border-radius: 3px;
-  background-color: var(--border);
+  height: 3.5px;
+  border-radius: 999px;
+  background-color: rgba(154, 111, 50, 0.18);
   overflow: hidden;
+}
+
+:root[data-theme='night'] .audio-progress-track {
+  background-color: rgba(239, 233, 220, 0.14);
 }
 
 .audio-progress-fill {
@@ -1297,22 +1331,74 @@ a {
 
 .audio-stop-btn {
   min-width: 44px;
-  min-height: 44px;
-  padding: 0 0.7rem;
+  min-height: 40px;
+  padding: 0 0.78rem;
   border-radius: 999px;
-  color: var(--text-muted);
-  font-size: 0.84rem;
+  border: 1px solid rgba(154, 111, 50, 0.24);
+  background-color: rgba(253, 251, 247, 0.6);
+  color: var(--text);
+  font-size: 0.82rem;
   font-weight: 500;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.3rem;
+  gap: 0.34rem;
   flex-shrink: 0;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+:root[data-theme='night'] .audio-stop-btn {
+  border-color: rgba(216, 176, 108, 0.24);
+  background-color: rgba(255, 255, 255, 0.05);
 }
 
 .audio-stop-btn:hover {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.audio-stop-btn:active {
+  transform: scale(0.97);
+}
+
+/* Selector discreto de voz (solo visible dentro de la cápsula cuando hay >= 2 voces locales) */
+.audio-voice-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.25rem 0.08rem;
+  border-top: 1px solid rgba(154, 111, 50, 0.14);
+}
+
+:root[data-theme='night'] .audio-voice-row {
+  border-top-color: rgba(239, 233, 220, 0.1);
+}
+
+.audio-voice-label {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.audio-voice-select {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(154, 111, 50, 0.22);
+  background-color: var(--surface);
   color: var(--text);
-  background-color: var(--surface-subtle);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+:root[data-theme='night'] .audio-voice-select {
+  border-color: rgba(216, 176, 108, 0.22);
 }
 
 /* Bandeja de acciones pulida (cápsula porcelana / luz de vela, radios concéntricos 24px / 19px) */
@@ -1755,16 +1841,29 @@ a {
 
 .chapter-listen-btn {
   min-height: 44px;
-  padding: 0.4rem 0.95rem;
+  padding: 0.42rem 1rem;
   border-radius: 999px;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(154, 111, 50, 0.26);
   background-color: var(--surface-glass);
   color: var(--text);
   font-size: 0.86rem;
   font-weight: 500;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  justify-content: center;
+  gap: 0.45rem;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+
+:root[data-theme='night'] .chapter-listen-btn {
+  border-color: rgba(216, 176, 108, 0.26);
+}
+
+.chapter-listen-btn:active {
+  transform: scale(0.97);
 }
 
 .chapter-listen-btn:hover,

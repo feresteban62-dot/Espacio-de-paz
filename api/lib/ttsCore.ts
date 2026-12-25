@@ -17,8 +17,86 @@ export interface TtsAudioResult {
   status: number;
   audioBuffer?: Uint8Array;
   contentType?: string;
+  cached?: boolean;
   error?: string;
   reason?: string;
+}
+
+interface TtsCacheEntry {
+  audioBuffer: Uint8Array;
+  contentType: string;
+}
+
+/**
+ * Hash determinístico FNV-1a (64-bit combinado en dos 32-bit) para indexar respuestas TTS
+ * en memoria sin almacenar el texto original del usuario como clave.
+ */
+export function computeTtsCacheHash(cfg: Pick<TtsConfig, 'provider' | 'model' | 'voice'>, text: string): string {
+  const input = `${cfg.provider}|${cfg.model}|${cfg.voice}|${text.replace(/\s+/g, ' ').trim()}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5 ^ 0x9e3779b9;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + ((i + 1) & 0xff);
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `${(h1 >>> 0).toString(36)}_${(h2 >>> 0).toString(36)}_${input.length}`;
+}
+
+/**
+ * Caché LRU acotada en memoria por instancia serverless (máx. 48 audios / ~12 MB)
+ * para evitar repetir llamadas al proveedor TTS y cuidar la cuota.
+ */
+export class InMemoryTtsCache {
+  private readonly store = new Map<string, TtsCacheEntry>();
+  private readonly maxEntries: number;
+  private readonly maxTotalBytes: number;
+  private totalBytes = 0;
+
+  constructor(maxEntries = 48, maxTotalBytes = 12 * 1024 * 1024) {
+    this.maxEntries = maxEntries;
+    this.maxTotalBytes = maxTotalBytes;
+  }
+
+  get(hash: string): TtsCacheEntry | null {
+    const entry = this.store.get(hash);
+    if (!entry) return null;
+    // Refrescar orden LRU
+    this.store.delete(hash);
+    this.store.set(hash, entry);
+    return entry;
+  }
+
+  set(hash: string, entry: TtsCacheEntry): void {
+    const size = entry.audioBuffer.byteLength;
+    if (size === 0 || size > this.maxTotalBytes) return;
+
+    const prev = this.store.get(hash);
+    if (prev) {
+      this.totalBytes -= prev.audioBuffer.byteLength;
+      this.store.delete(hash);
+    }
+
+    while (
+      this.store.size >= this.maxEntries ||
+      (this.totalBytes + size > this.maxTotalBytes && this.store.size > 0)
+    ) {
+      const oldestKey = this.store.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldest = this.store.get(oldestKey);
+      if (oldest) this.totalBytes -= oldest.audioBuffer.byteLength;
+      this.store.delete(oldestKey);
+    }
+
+    this.store.set(hash, entry);
+    this.totalBytes += size;
+  }
+
+  get size(): number {
+    return this.store.size;
+  }
 }
 
 /**
@@ -263,6 +341,7 @@ export async function executeTtsRequest(
     env: Record<string, string | undefined>;
     fetchImpl?: typeof fetch;
     timeoutMs?: number;
+    cache?: InMemoryTtsCache;
   }
 ): Promise<TtsAudioResult> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -295,6 +374,21 @@ export async function executeTtsRequest(
     };
   }
 
+  const cacheHash = options.cache ? computeTtsCacheHash(cfg, rawText) : null;
+  if (options.cache && cacheHash) {
+    const hit = options.cache.get(cacheHash);
+    if (hit) {
+      return {
+        ok: true,
+        available: true,
+        status: 200,
+        audioBuffer: hit.audioBuffer,
+        contentType: hit.contentType,
+        cached: true,
+      };
+    }
+  }
+
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? TTS_TIMEOUT_MS;
 
@@ -312,11 +406,16 @@ export async function executeTtsRequest(
     };
   }
 
+  if (options.cache && cacheHash) {
+    options.cache.set(cacheHash, audio);
+  }
+
   return {
     ok: true,
     available: true,
     status: 200,
     audioBuffer: audio.audioBuffer,
     contentType: audio.contentType,
+    cached: false,
   };
 }

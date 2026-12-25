@@ -12,15 +12,20 @@ import {
 } from '../api/lib/reflectCore.ts';
 import {
   executeTtsRequest,
+  InMemoryTtsCache,
   MAX_TTS_TEXT_LENGTH,
   wrapPcm16AsWav,
 } from '../api/lib/ttsCore.ts';
 import ttsHandler from '../api/tts.ts';
 import {
+  DEFAULT_SPEECH_PITCH,
+  DEFAULT_SPEECH_RATE,
   formatReferenceForSpeech,
   isHighQualitySpanishVoice,
+  listUsableSpanishVoices,
   resolveAudioStrategy,
   selectBestSpanishVoice,
+  selectMobileSpanishVoice,
   splitTextIntoSpeechChunks,
 } from '../src/services/audio.ts';
 import {
@@ -453,26 +458,53 @@ test('18. Seguridad y contrato de api/tts.ts y api/lib/ttsCore.ts (métodos, lí
   assert.equal(unconfigured.available, false);
   assert.equal(unconfigured.status, 200);
 
-  // Proveedor openai_compatible simulado devuelve audio/mpeg
+  // Proveedor openai_compatible simulado devuelve audio/mpeg y aprovecha caché por hash (0 llamadas duplicadas)
   const fakeMp3 = new Uint8Array([0x49, 0x44, 0x33, 0x03]);
+  const ttsCache = new InMemoryTtsCache(10, 1024 * 1024);
+  let ttsFetchCount = 0;
+  const openAiEnv = {
+    TTS_PROVIDER: 'openai_compatible',
+    TTS_API_BASE_URL: 'https://api.openai.com/v1',
+    TTS_API_KEY: 'key',
+    TTS_MODEL: 'tts-1',
+    TTS_VOICE: 'nova',
+  };
+  const openAiFetch: typeof fetch = async () => {
+    ttsFetchCount++;
+    return new Response(fakeMp3, { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+  };
   const openAiRes = await executeTtsRequest(
     { text: 'Paz para hoy.' },
-    {
-      env: {
-        TTS_PROVIDER: 'openai_compatible',
-        TTS_API_BASE_URL: 'https://api.openai.com/v1',
-        TTS_API_KEY: 'key',
-        TTS_MODEL: 'tts-1',
-        TTS_VOICE: 'nova',
-      },
-      fetchImpl: async () =>
-        new Response(fakeMp3, { status: 200, headers: { 'Content-Type': 'audio/mpeg' } }),
-    }
+    { env: openAiEnv, fetchImpl: openAiFetch, cache: ttsCache }
   );
   assert.equal(openAiRes.ok, true);
   assert.equal(openAiRes.available, true);
+  assert.equal(openAiRes.cached, false);
   assert.equal(openAiRes.contentType, 'audio/mpeg');
   assert.equal(openAiRes.audioBuffer?.byteLength, 4);
+  assert.equal(ttsFetchCount, 1);
+
+  const openAiHit = await executeTtsRequest(
+    { text: 'Paz   para hoy.' },
+    { env: openAiEnv, fetchImpl: openAiFetch, cache: ttsCache }
+  );
+  assert.equal(openAiHit.ok, true);
+  assert.equal(openAiHit.cached, true);
+  assert.equal(ttsFetchCount, 1, 'Segunda llamada con texto equivalente debe servirse desde caché por hash');
+
+  // Parámetros serenos de lectura local y selección de voces suaves en móvil
+  assert.ok(DEFAULT_SPEECH_RATE >= 0.92 && DEFAULT_SPEECH_RATE <= 0.95);
+  assert.ok(DEFAULT_SPEECH_PITCH >= 0.94 && DEFAULT_SPEECH_PITCH <= 0.97);
+  const mobileVoices = [
+    { name: 'Microsoft Helena - Spanish (Spain)', lang: 'es-ES', voiceURI: 'helena' },
+    { name: 'Spanish (Spain)', lang: 'es-ES', voiceURI: 'es-basic' },
+    { name: 'Paulina', lang: 'es-MX', voiceURI: 'paulina' },
+    { name: 'Mónica', lang: 'es-ES', voiceURI: 'monica' },
+  ];
+  assert.equal(selectMobileSpanishVoice(mobileVoices)?.name, 'Paulina');
+  const usableMobile = listUsableSpanishVoices(mobileVoices, true);
+  assert.equal(usableMobile.length, 3);
+  assert.equal(usableMobile.some((u) => u.option.voiceURI === 'helena'), false);
 
   // Envoltorio PCM -> WAV produce cabecera RIFF/WAVE válida
   const wav = wrapPcm16AsWav(new Uint8Array([0, 0, 1, 0]), 24000, 1);

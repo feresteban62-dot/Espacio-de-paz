@@ -10,6 +10,7 @@ const KEYS = {
   dailyAiQuota: 'edp_daily_ai_quota',
   dailyTtsQuota: 'edp_daily_tts_quota',
   understandCache: 'edp_understand_cache',
+  preferredVoice: 'edp_preferred_voice',
 } as const;
 
 export const DAILY_AI_LIMIT = 8;
@@ -232,5 +233,28 @@ export function saveCachedUnderstand(
     localStorage.setItem(KEYS.understandCache, JSON.stringify(trimmed));
   } catch {
     // Ignorar error de cuota
+  }
+}
+
+export function loadPreferredVoiceURI(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(KEYS.preferredVoice);
+    return raw && raw.trim() ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePreferredVoiceURI(voiceURI: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!voiceURI || !voiceURI.trim()) {
+      window.localStorage.removeItem(KEYS.preferredVoice);
+    } else {
+      window.localStorage.setItem(KEYS.preferredVoice, voiceURI.trim());
+    }
+  } catch {
+    // Ignorar error de cuota o modo privado restringido
   }
 }

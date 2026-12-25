@@ -50,6 +50,10 @@ export function useAudioReader() {
     audioReader.stop();
   }, []);
 
+  const setPreferredVoice = useCallback((voiceURI: string | null) => {
+    audioReader.setPreferredVoice(voiceURI);
+  }, []);
+
   return {
     ...snapshot,
     canPlay,
@@ -57,5 +61,6 @@ export function useAudioReader() {
     pause,
     resume,
     stop,
+    setPreferredVoice,
   };
 }

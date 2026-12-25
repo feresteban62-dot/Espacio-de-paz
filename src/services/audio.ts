@@ -1,5 +1,11 @@
 import { APP_CONFIG } from '../config/app.config.ts';
-import { DAILY_TTS_LIMIT, getDailyTtsUsage, incrementDailyTtsUsage } from './storage.ts';
+import {
+  DAILY_TTS_LIMIT,
+  getDailyTtsUsage,
+  incrementDailyTtsUsage,
+  loadPreferredVoiceURI,
+  savePreferredVoiceURI,
+} from './storage.ts';
 
 /**
  * Motor modular de audio híbrido "Cero robots":
@@ -25,11 +31,21 @@ export interface AudioCapabilities {
   manifestLoaded: boolean;
 }
 
+export interface AudioVoiceOption {
+  voiceURI: string;
+  name: string;
+  label: string;
+  lang: string;
+}
+
 export interface AudioStatusSnapshot {
   state: AudioPlaybackState;
+  activeDriver: 'html_audio' | 'web_speech' | null;
   progress: AudioProgress;
   supportsPause: boolean;
   capabilities: AudioCapabilities;
+  availableVoices: AudioVoiceOption[];
+  selectedVoiceURI: string | null;
 }
 
 export interface PlayAudioRequest {
@@ -46,11 +62,13 @@ export interface AudioReaderEngine {
   pause(): void;
   resume(): void;
   stop(): void;
+  setPreferredVoice(voiceURI: string | null): void;
 }
 
 export interface VoiceLike {
   name: string;
   lang: string;
+  voiceURI?: string;
   localService?: boolean;
   default?: boolean;
 }
@@ -61,7 +79,8 @@ interface AudioManifest {
 }
 
 const SPANISH_LOCALE_PRIORITY = ['es-ve', 'es-us', 'es-mx', 'es-419', 'es-es'];
-const DEFAULT_SPEECH_RATE = 0.92;
+export const DEFAULT_SPEECH_RATE = 0.93;
+export const DEFAULT_SPEECH_PITCH = 0.96;
 const DEFAULT_MAX_CHUNK_LENGTH = 175;
 const MAX_CLOUD_TTS_CHARS = 1580;
 const CLOUD_TTS_FETCH_TIMEOUT_MS = 18_000;
@@ -91,6 +110,21 @@ const NATURAL_VOICE_INDICATORS = [
   'google us español',
   'google espanol',
   'google us espanol',
+];
+
+// Voces en español suaves y bien valoradas en iOS/Android cuando el nombre no incluye "Natural"/"Online"
+const WARM_MOBILE_VOICE_HINTS = [
+  'paulina',
+  'mónica',
+  'monica',
+  'luciana',
+  'jimena',
+  'marisol',
+  'es-us-x-sfb',
+  'es-us-x-esd',
+  'es-es-x-eea',
+  'es-es-x-ana',
+  'network',
 ];
 
 const USFM_SPOKEN_NAMES: Record<string, string> = {
@@ -289,17 +323,35 @@ export function selectBestSpanishVoice<T extends VoiceLike>(voices: T[]): T | nu
   return [...naturalSpanish].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] ?? null;
 }
 
+function scoreMobileSpanishVoice(voice: VoiceLike): number {
+  const lang = (voice.lang || '').toLowerCase().replace('_', '-');
+  const name = (voice.name || '').toLowerCase();
+
+  let score = 0;
+  const priorityIdx = SPANISH_LOCALE_PRIORITY.indexOf(lang);
+  if (priorityIdx !== -1) {
+    score += (SPANISH_LOCALE_PRIORITY.length - priorityIdx) * 100;
+  } else if (lang.startsWith('es-')) {
+    score += 50;
+  } else {
+    score += 25;
+  }
+
+  if (isHighQualitySpanishVoice(voice)) score += 120;
+  if (WARM_MOBILE_VOICE_HINTS.some((hint) => name.includes(hint))) score += 45;
+  if (voice.localService === false) score += 20;
+
+  return score;
+}
+
 /**
  * En móviles (Android/iOS), las voces nativas del sistema suelen llamarse "Mónica",
  * "Paulina", "Jorge", "Spanish (United States)" o "es-us-x-*" sin las palabras "Natural"/"Online",
  * o cargan de forma asíncrona tras el primer speak(). Esta selección evita únicamente
- * voces robóticas heredadas de escritorio (Windows SAPI5 / espeak).
+ * voces robóticas heredadas de escritorio (Windows SAPI5 / espeak) y prioriza voces suaves.
  */
 export function selectMobileSpanishVoice<T extends VoiceLike>(voices: T[]): T | null {
   if (!Array.isArray(voices) || voices.length === 0) return null;
-
-  const naturalFirst = selectBestSpanishVoice(voices);
-  if (naturalFirst) return naturalFirst;
 
   const spanishNonRobotic = voices.filter((v) => {
     const lang = (v.lang || '').toLowerCase().replace('_', '-');
@@ -309,15 +361,63 @@ export function selectMobileSpanishVoice<T extends VoiceLike>(voices: T[]): T | 
   });
 
   if (spanishNonRobotic.length === 0) return null;
+  return [...spanishNonRobotic].sort((a, b) => scoreMobileSpanishVoice(b) - scoreMobileSpanishVoice(a))[0] ?? null;
+}
 
-  const scoreLocale = (voice: T): number => {
-    const lang = (voice.lang || '').toLowerCase().replace('_', '-');
-    const priorityIdx = SPANISH_LOCALE_PRIORITY.indexOf(lang);
-    if (priorityIdx !== -1) return (SPANISH_LOCALE_PRIORITY.length - priorityIdx) * 100;
-    return lang.startsWith('es-') ? 50 : 25;
-  };
+function formatVoiceShortLabel(voice: VoiceLike): string {
+  const rawName = (voice.name || '').trim();
+  const cleanName = rawName
+    .replace(/^microsoft\s+/i, '')
+    .replace(/\s+online\s*\(natural\)/i, '')
+    .replace(/\s*\(natural\)/i, '')
+    .replace(/\s*-\s*spanish.*$/i, '')
+    .trim();
+  const lang = (voice.lang || '').toUpperCase().replace('_', '-');
+  const display = cleanName || rawName || 'Voz en español';
+  return lang ? `${display} (${lang})` : display;
+}
 
-  return [...spanishNonRobotic].sort((a, b) => scoreLocale(b) - scoreLocale(a))[0] ?? null;
+/**
+ * Devuelve la lista ordenada de voces en español utilizables en el dispositivo actual
+ * (máximo 6 opciones limpias para un selector discreto sin recargar la UI).
+ */
+export function listUsableSpanishVoices<T extends VoiceLike>(
+  voices: T[],
+  mobile: boolean
+): Array<{ voice: T; option: AudioVoiceOption }> {
+  if (!Array.isArray(voices) || voices.length === 0) return [];
+
+  const filtered = mobile
+    ? voices.filter((v) => {
+        const lang = (v.lang || '').toLowerCase().replace('_', '-');
+        if (lang !== 'es' && !lang.startsWith('es-')) return false;
+        const name = (v.name || '').toLowerCase();
+        return !ROBOTIC_VOICE_BLOCKLIST.some((blocked) => name.includes(blocked));
+      })
+    : voices.filter((v) => isHighQualitySpanishVoice(v));
+
+  const sorted = [...filtered].sort(
+    (a, b) => scoreMobileSpanishVoice(b) - scoreMobileSpanishVoice(a)
+  );
+
+  const seen = new Set<string>();
+  const result: Array<{ voice: T; option: AudioVoiceOption }> = [];
+  for (const v of sorted) {
+    const uri = (v.voiceURI || `${v.name}|${v.lang}`).trim();
+    if (!uri || seen.has(uri)) continue;
+    seen.add(uri);
+    result.push({
+      voice: v,
+      option: {
+        voiceURI: uri,
+        name: v.name,
+        label: formatVoiceShortLabel(v),
+        lang: v.lang,
+      },
+    });
+    if (result.length >= 6) break;
+  }
+  return result;
 }
 
 /**
@@ -401,6 +501,8 @@ export class HybridAudioReader implements AudioReaderEngine {
   private useChunkPauseMode: boolean;
 
   private cachedBestVoice: SpeechSynthesisVoice | null = null;
+  private usableVoices: Array<{ voice: SpeechSynthesisVoice; option: AudioVoiceOption }> = [];
+  private preferredVoiceURI: string | null = loadPreferredVoiceURI();
   private cloudTtsAvailable = false;
   private manifestLoaded = false;
   private staticReflections: Record<string, string> = {};
@@ -469,12 +571,13 @@ export class HybridAudioReader implements AudioReaderEngine {
     const refresh = () => {
       try {
         const voices = synth.getVoices();
-        const best = isMobileBrowser()
-          ? selectMobileSpanishVoice(voices)
-          : selectBestSpanishVoice(voices);
-        const changed = (best !== null) !== (this.cachedBestVoice !== null);
+        const mobile = isMobileBrowser();
+        this.usableVoices = listUsableSpanishVoices(voices, mobile);
+        const preferred = this.findPreferredVoice();
+        const best =
+          preferred ?? (mobile ? selectMobileSpanishVoice(voices) : selectBestSpanishVoice(voices));
         this.cachedBestVoice = best;
-        if (changed) this.emit();
+        this.emit();
       } catch {
         // Ignorar
       }
@@ -571,6 +674,43 @@ export class HybridAudioReader implements AudioReaderEngine {
     return strategy !== 'none';
   }
 
+  private findPreferredVoice(): SpeechSynthesisVoice | null {
+    if (!this.preferredVoiceURI) return null;
+    const found = this.usableVoices.find((item) => item.option.voiceURI === this.preferredVoiceURI);
+    return found ? found.voice : null;
+  }
+
+  setPreferredVoice(voiceURI: string | null): void {
+    const clean = voiceURI && voiceURI.trim() ? voiceURI.trim() : null;
+    this.preferredVoiceURI = clean;
+    savePreferredVoiceURI(clean);
+
+    const synth = getSpeechSynthesisSafe();
+    if (synth) {
+      const voices = synth.getVoices();
+      const mobile = isMobileBrowser();
+      this.usableVoices = listUsableSpanishVoices(voices, mobile);
+      this.cachedBestVoice =
+        this.findPreferredVoice() ??
+        (mobile ? selectMobileSpanishVoice(voices) : selectBestSpanishVoice(voices));
+    }
+
+    // Si está leyendo con voz local en este momento, aplicar la nueva voz al fragmento actual
+    if (this.activeDriver === 'web_speech' && this.state === 'playing' && synth) {
+      this.sessionId += 1;
+      try {
+        synth.cancel();
+      } catch {
+        // Ignorar
+      }
+      this.emit();
+      this.speakCurrentChunk(this.sessionId);
+      return;
+    }
+
+    this.emit();
+  }
+
   getSnapshot(): AudioStatusSnapshot {
     const ratio =
       this.activeDriver === 'html_audio'
@@ -578,8 +718,14 @@ export class HybridAudioReader implements AudioReaderEngine {
         : this.chunks.length > 0
           ? Math.min(1, (this.currentIndex + 1) / this.chunks.length)
           : 0;
+    const activeUri =
+      this.findPreferredVoice()?.voiceURI ??
+      (this.cachedBestVoice?.voiceURI ||
+        (this.usableVoices[0]?.option.voiceURI ?? null));
+
     return {
       state: this.state,
+      activeDriver: this.activeDriver,
       progress: {
         currentChunk:
           this.chunks.length > 0 ? Math.min(this.currentIndex + 1, this.chunks.length) : 0,
@@ -592,6 +738,8 @@ export class HybridAudioReader implements AudioReaderEngine {
         hasNaturalBrowserVoice: this.hasNaturalVoice(),
         manifestLoaded: this.manifestLoaded,
       },
+      availableVoices: this.usableVoices.map((u) => u.option),
+      selectedVoiceURI: activeUri,
     };
   }
 
@@ -818,11 +966,16 @@ export class HybridAudioReader implements AudioReaderEngine {
     }
 
     const voices = synth.getVoices();
+    const mobile = isMobileBrowser();
+    if (this.usableVoices.length === 0 && voices.length > 0) {
+      this.usableVoices = listUsableSpanishVoices(voices, mobile);
+    }
     const bestVoice =
+      this.findPreferredVoice() ??
       this.cachedBestVoice ??
-      (isMobileBrowser() ? selectMobileSpanishVoice(voices) : selectBestSpanishVoice(voices));
+      (mobile ? selectMobileSpanishVoice(voices) : selectBestSpanishVoice(voices));
 
-    if (!bestVoice && !isMobileBrowser()) {
+    if (!bestVoice && !mobile) {
       this.stop();
       return;
     }
@@ -832,7 +985,7 @@ export class HybridAudioReader implements AudioReaderEngine {
 
     const utterance = new SpeechSynthesisUtterance(this.chunks[this.currentIndex]);
     utterance.rate = DEFAULT_SPEECH_RATE;
-    utterance.pitch = 1.0;
+    utterance.pitch = DEFAULT_SPEECH_PITCH;
     if (bestVoice) {
       utterance.voice = bestVoice;
       utterance.lang = bestVoice.lang;

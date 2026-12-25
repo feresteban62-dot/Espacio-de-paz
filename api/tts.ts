@@ -1,5 +1,5 @@
 import { InMemoryRateLimiter } from './lib/reflectCore.js';
-import { executeTtsRequest, resolveTtsConfig } from './lib/ttsCore.js';
+import { executeTtsRequest, InMemoryTtsCache, resolveTtsConfig } from './lib/ttsCore.js';
 
 interface VercelRequestLike {
   method?: string;
@@ -20,6 +20,8 @@ interface VercelResponseLike {
 
 // Protección en memoria por instancia serverless compatible con Wi-Fi compartido en iglesias.
 const rateLimiter = new InMemoryRateLimiter(100, 10 * 60 * 1000);
+// Caché LRU en memoria por hash del texto para evitar llamadas repetidas al proveedor TTS.
+const ttsCache = new InMemoryTtsCache(48, 12 * 1024 * 1024);
 
 function getClientIp(req: VercelRequestLike): string {
   const forwarded = req.headers?.['x-forwarded-for'];
@@ -86,7 +88,7 @@ export default async function handler(
     }
   }
 
-  const result = await executeTtsRequest(parsedBody, { env: runtimeEnv });
+  const result = await executeTtsRequest(parsedBody, { env: runtimeEnv, cache: ttsCache });
 
   if (result.ok && result.available && result.audioBuffer) {
     res.setHeader('Content-Type', result.contentType || 'audio/mpeg');
