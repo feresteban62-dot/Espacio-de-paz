@@ -55,6 +55,7 @@ export interface HistoryTurn {
 export interface ReflectRequestBody {
   message: string;
   history?: HistoryTurn[];
+  debug?: boolean;
 }
 
 export interface ProviderConfig {
@@ -72,6 +73,26 @@ export interface ReflectEngineResult {
   fallback?: boolean;
   reason?: string;
   error?: string;
+  debugError?: string;
+}
+
+function normalizeProviderBaseUrl(rawBase: string): string {
+  const trimmed = rawBase.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  // Compatibilidad con Gemini: si alguien pegó .../v1beta sin /openai, lo completamos
+  if (/^https:\/\/generativelanguage\.googleapis\.com\/v1beta$/i.test(trimmed)) {
+    return `${trimmed}/openai`;
+  }
+  return trimmed;
+}
+
+function normalizeProviderModel(rawModel: string, baseUrl: string): string {
+  const trimmed = rawModel.trim();
+  // En el endpoint compatible con OpenAI de Gemini, el modelo no lleva prefijo "models/"
+  if (baseUrl.includes('generativelanguage.googleapis.com') && trimmed.startsWith('models/')) {
+    return trimmed.slice('models/'.length);
+  }
+  return trimmed;
 }
 
 /**
@@ -84,8 +105,8 @@ export function resolveConfiguredProviders(
   const providers: ProviderConfig[] = [];
 
   const primaryKey = (env.PRIMARY_API_KEY || '').trim();
-  const primaryBase = (env.PRIMARY_API_BASE_URL || '').trim().replace(/\/+$/, '');
-  const primaryModel = (env.PRIMARY_MODEL || '').trim();
+  const primaryBase = normalizeProviderBaseUrl(env.PRIMARY_API_BASE_URL || '');
+  const primaryModel = normalizeProviderModel(env.PRIMARY_MODEL || '', primaryBase);
   if (primaryKey && primaryBase && primaryModel) {
     providers.push({
       id: 'primary',
@@ -96,8 +117,8 @@ export function resolveConfiguredProviders(
   }
 
   const backupKey = (env.BACKUP_API_KEY || '').trim();
-  const backupBase = (env.BACKUP_API_BASE_URL || '').trim().replace(/\/+$/, '');
-  const backupModel = (env.BACKUP_MODEL || '').trim();
+  const backupBase = normalizeProviderBaseUrl(env.BACKUP_API_BASE_URL || '');
+  const backupModel = normalizeProviderModel(env.BACKUP_MODEL || '', backupBase);
   if (backupKey && backupBase && backupModel) {
     providers.push({
       id: 'backup',
@@ -303,15 +324,64 @@ export class InMemoryRateLimiter {
   }
 }
 
+function extractShortProviderError(rawBody: string): string {
+  const clean = rawBody.replace(/\s+/g, ' ').trim();
+  if (!clean) return 'sin detalle';
+  try {
+    const parsed = JSON.parse(clean) as {
+      error?: { message?: string; status?: string; code?: string | number } | string;
+      message?: string;
+    };
+    if (typeof parsed.error === 'string' && parsed.error.trim()) {
+      return parsed.error.trim().slice(0, 220);
+    }
+    if (parsed.error && typeof parsed.error === 'object' && typeof parsed.error.message === 'string') {
+      return parsed.error.message.trim().slice(0, 220);
+    }
+    if (typeof parsed.message === 'string' && parsed.message.trim()) {
+      return parsed.message.trim().slice(0, 220);
+    }
+  } catch {
+    // Cuerpo no JSON
+  }
+  return clean.slice(0, 220);
+}
+
+function extractMessageContent(message: { content?: unknown } | undefined): string {
+  if (!message) return '';
+  if (typeof message.content === 'string') return message.content;
+  if (Array.isArray(message.content)) {
+    return message.content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string') {
+          return (part as { text: string }).text;
+        }
+        return '';
+      })
+      .join('\n')
+      .trim();
+  }
+  return '';
+}
+
 async function callSingleProvider(
   provider: ProviderConfig,
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   fetchImpl: typeof fetch,
   timeoutMs: number
-): Promise<ReflectionPayload | null> {
-  const endpoint = `${provider.baseUrl}/chat/completions`;
+): Promise<{ data: ReflectionPayload | null; errorDetail?: string }> {
+  const endpoint = provider.baseUrl.endsWith('/chat/completions')
+    ? provider.baseUrl
+    : `${provider.baseUrl}/chat/completions`;
 
-  async function executeRequest(useJsonResponseFormat: boolean): Promise<{ ok: boolean; status: number; content: string }> {
+  async function executeRequest(useJsonResponseFormat: boolean): Promise<{
+    ok: boolean;
+    status: number;
+    content: string;
+    finishReason?: string;
+    errorDetail?: string;
+  }> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -337,14 +407,26 @@ async function callSingleProvider(
       });
 
       if (!res.ok) {
-        return { ok: false, status: res.status, content: '' };
+        const rawErr = await res.text().catch(() => '');
+        return {
+          ok: false,
+          status: res.status,
+          content: '',
+          errorDetail: `HTTP ${res.status}: ${extractShortProviderError(rawErr)}`,
+        };
       }
 
       const json = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
+        choices?: Array<{ message?: { content?: unknown }; finish_reason?: string }>;
       };
-      const content = json?.choices?.[0]?.message?.content ?? '';
-      return { ok: true, status: res.status, content };
+      const firstChoice = json?.choices?.[0];
+      const content = extractMessageContent(firstChoice?.message);
+      return {
+        ok: true,
+        status: res.status,
+        content,
+        finishReason: firstChoice?.finish_reason,
+      };
     } finally {
       clearTimeout(timer);
     }
@@ -356,19 +438,43 @@ async function callSingleProvider(
     if (!attempt.ok && attempt.status === 400) {
       attempt = await executeRequest(false);
     }
-    if (!attempt.ok || !attempt.content) {
-      return null;
+    if (!attempt.ok) {
+      const detail = `${provider.id} (${provider.model}): ${attempt.errorDetail || `HTTP ${attempt.status}`}`;
+      console.error(`[api/reflect] ${detail}`);
+      return { data: null, errorDetail: detail };
     }
-    return parseAndSanitizeReflectionJson(attempt.content);
-  } catch {
-    return null;
+    if (!attempt.content) {
+      const detail = `${provider.id} (${provider.model}): respuesta vacía (finish_reason=${attempt.finishReason || 'unknown'})`;
+      console.error(`[api/reflect] ${detail}`);
+      return { data: null, errorDetail: detail };
+    }
+
+    const parsed = parseAndSanitizeReflectionJson(attempt.content);
+    if (!parsed) {
+      const detail = `${provider.id} (${provider.model}): JSON inválido o incompleto (finish_reason=${attempt.finishReason || 'unknown'})`;
+      console.error(`[api/reflect] ${detail}`);
+      return { data: null, errorDetail: detail };
+    }
+    return { data: parsed };
+  } catch (err) {
+    const isAbort =
+      (err instanceof Error && err.name === 'AbortError') ||
+      (typeof err === 'object' && err !== null && (err as { name?: string }).name === 'AbortError');
+    const msg = isAbort
+      ? `timeout tras ${timeoutMs}ms`
+      : err instanceof Error
+        ? err.message.slice(0, 180)
+        : 'error de red';
+    const detail = `${provider.id} (${provider.model}): ${msg}`;
+    console.error(`[api/reflect] ${detail}`);
+    return { data: null, errorDetail: detail };
   }
 }
 
 /**
  * Orquestador principal de reflexión con validación de longitud, soporte de historial corto,
- * proveedor dual con failover silencioso (>12s, 429/5xx, JSON inválido) y respaldo limpio.
- * Nunca registra en logs el texto del usuario.
+ * proveedor dual con failover silencioso y respaldo limpio.
+ * Registra únicamente metadatos de error del proveedor (jamás el texto del usuario).
  */
 export async function executeReflectionRequest(
   body: unknown,
@@ -378,6 +484,7 @@ export async function executeReflectionRequest(
     timeoutMs?: number;
     primaryTimeoutMs?: number;
     backupTimeoutMs?: number;
+    debug?: boolean;
   }
 ): Promise<ReflectEngineResult> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -390,6 +497,7 @@ export async function executeReflectionRequest(
   }
 
   const reqObj = body as Record<string, unknown>;
+  const includeDebug = Boolean(options.debug || reqObj.debug === true);
   const rawMessage = typeof reqObj.message === 'string' ? reqObj.message.trim() : '';
 
   if (!rawMessage) {
@@ -412,12 +520,19 @@ export async function executeReflectionRequest(
 
   const providers = resolveConfiguredProviders(options.env);
   if (providers.length === 0) {
+    const missing: string[] = [];
+    if (!(options.env.PRIMARY_API_BASE_URL || '').trim()) missing.push('PRIMARY_API_BASE_URL');
+    if (!(options.env.PRIMARY_API_KEY || '').trim()) missing.push('PRIMARY_API_KEY');
+    if (!(options.env.PRIMARY_MODEL || '').trim()) missing.push('PRIMARY_MODEL');
+    const detail = `Sin proveedores configurados (faltan: ${missing.join(', ') || 'variables PRIMARY_* o BACKUP_*'})`;
+    console.error(`[api/reflect] ${detail}`);
     return {
       ok: true,
       status: 200,
       source: 'fallback',
       fallback: true,
       reason: 'no_providers_configured',
+      ...(includeDebug ? { debugError: detail } : {}),
     };
   }
 
@@ -431,17 +546,36 @@ export async function executeReflectionRequest(
   const fetchImpl = options.fetchImpl ?? fetch;
   const primaryTimeout = options.primaryTimeoutMs ?? options.timeoutMs ?? PRIMARY_TIMEOUT_MS;
   const backupTimeout = options.backupTimeoutMs ?? options.timeoutMs ?? BACKUP_TIMEOUT_MS;
+  const hasExplicitTimeout =
+    options.primaryTimeoutMs !== undefined ||
+    options.backupTimeoutMs !== undefined ||
+    options.timeoutMs !== undefined;
+
+  const providerErrors: string[] = [];
 
   for (const provider of providers) {
-    const providerTimeout = provider.id === 'primary' ? primaryTimeout : backupTimeout;
-    const parsed = await callSingleProvider(provider, messages, fetchImpl, providerTimeout);
-    if (parsed) {
+    // Si solo hay un proveedor configurado (ej. Gemini como primary sin backup), darle hasta 18s
+    const providerTimeout =
+      providers.length === 1 && !hasExplicitTimeout
+        ? Math.min(18_000, primaryTimeout + backupTimeout)
+        : provider.id === 'primary'
+          ? primaryTimeout
+          : backupTimeout;
+
+    const attempt = await callSingleProvider(provider, messages, fetchImpl, providerTimeout);
+    if (attempt.data) {
       return {
         ok: true,
         status: 200,
         source: provider.id,
-        data: parsed,
+        data: attempt.data,
+        ...(includeDebug && providerErrors.length > 0
+          ? { debugError: providerErrors.join(' | ') }
+          : {}),
       };
+    }
+    if (attempt.errorDetail) {
+      providerErrors.push(attempt.errorDetail);
     }
   }
 
@@ -453,5 +587,8 @@ export async function executeReflectionRequest(
     source: 'fallback',
     fallback: true,
     reason: 'providers_unavailable',
+    ...(includeDebug && providerErrors.length > 0
+      ? { debugError: providerErrors.join(' | ') }
+      : {}),
   };
 }

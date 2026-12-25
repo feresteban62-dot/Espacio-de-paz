@@ -34,6 +34,18 @@ interface ApiReflectResponse {
   fallback?: boolean;
   reason?: string;
   error?: string;
+  debugError?: string;
+}
+
+function isClientDebugMode(): boolean {
+  if (typeof import.meta !== 'undefined' && (import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
+    return true;
+  }
+  if (typeof window !== 'undefined') {
+    const val = new URLSearchParams(window.location.search).get('debug');
+    return val === '1' || val === 'true';
+  }
+  return false;
 }
 
 function buildVerseStudyPrompt(verseCtx: VerseUnderstandContext): string {
@@ -57,7 +69,8 @@ function summarizeTurnForHistory(turn: ConversationTurn): { user: string; assist
 async function resolveFallbackResult(
   userMessage: string,
   _reason: string,
-  verseContext?: VerseUnderstandContext
+  verseContext?: VerseUnderstandContext,
+  debugError?: string
 ): Promise<VerifiedReflection> {
   const { id, entry } = selectLocalFallback(userMessage, verseContext);
   const verifiedVerses = await validateAndResolveReferences(entry.references, {
@@ -76,6 +89,7 @@ async function resolveFallbackResult(
     whatsappSummary: entry.whatsappSummary,
     source: 'fallback',
     fallbackId: id,
+    ...(debugError ? { debugError } : {}),
   };
 }
 
@@ -134,17 +148,19 @@ export async function requestReflection(params: {
   }
 
   // 3. Llamada segura al backend serverless `/api/reflect`
+  const debugMode = isClientDebugMode();
   const historyPayload = history.slice(-MAX_FOLLOW_UPS).map(summarizeTurnForHistory);
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
 
   try {
-    const res = await fetch('/api/reflect', {
+    const res = await fetch(debugMode ? '/api/reflect?debug=1' : '/api/reflect', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         message: rawMessage,
         history: historyPayload,
+        ...(debugMode ? { debug: true } : {}),
       }),
       signal: controller.signal,
     });
@@ -163,7 +179,8 @@ export async function requestReflection(params: {
       const fallbackResult = await resolveFallbackResult(
         rawMessage,
         'no_providers_configured',
-        verseContext
+        verseContext,
+        debugMode ? `HTTP ${res.status} sin JSON (¿servidor local sin /api/reflect?)` : undefined
       );
       return { kind: 'success', result: fallbackResult };
     }
@@ -198,6 +215,7 @@ export async function requestReflection(params: {
         optionalPrayer: json.data.optionalPrayer,
         whatsappSummary: json.data.whatsappSummary,
         source: json.source,
+        ...(debugMode && json.debugError ? { debugError: json.debugError } : {}),
       };
 
       if (!isFollowUp) {
@@ -220,15 +238,23 @@ export async function requestReflection(params: {
     const fallbackResult = await resolveFallbackResult(
       rawMessage,
       json.reason || 'providers_unavailable',
-      verseContext
+      verseContext,
+      debugMode ? json.debugError || json.reason || `HTTP ${res.status}` : undefined
     );
     return { kind: 'success', result: fallbackResult };
-  } catch {
+  } catch (err) {
     // Error de red o timeout > 24s: caída serena al respaldo curado local
+    const netDetail =
+      err instanceof Error
+        ? err.name === 'AbortError'
+          ? `Timeout cliente (${CLIENT_TIMEOUT_MS}ms)`
+          : err.message
+        : 'Error de red';
     const fallbackResult = await resolveFallbackResult(
       rawMessage,
       'network_unavailable',
-      verseContext
+      verseContext,
+      debugMode ? netDetail : undefined
     );
     return { kind: 'success', result: fallbackResult };
   } finally {

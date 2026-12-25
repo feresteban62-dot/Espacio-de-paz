@@ -122,7 +122,8 @@ export function ReflectionView({
   const showDebugInfo = useMemo(() => {
     if (import.meta.env.DEV) return true;
     if (typeof window !== 'undefined') {
-      return new URLSearchParams(window.location.search).get('debug') === '1';
+      const val = new URLSearchParams(window.location.search).get('debug');
+      return val === '1' || val === 'true';
     }
     return false;
   }, []);
@@ -616,6 +617,7 @@ export function ReflectionView({
                 Origen: <code>{result.source}</code>
                 {result.fallbackId ? ` (${result.fallbackId})` : ''}
                 {result.fromLocalCache ? ' · caché local' : ''}
+                {result.debugError ? ` · Detalle: ${result.debugError}` : ''}
               </p>
             )}
           </article>

@@ -290,6 +290,37 @@ export function selectBestSpanishVoice<T extends VoiceLike>(voices: T[]): T | nu
 }
 
 /**
+ * En móviles (Android/iOS), las voces nativas del sistema suelen llamarse "Mónica",
+ * "Paulina", "Jorge", "Spanish (United States)" o "es-us-x-*" sin las palabras "Natural"/"Online",
+ * o cargan de forma asíncrona tras el primer speak(). Esta selección evita únicamente
+ * voces robóticas heredadas de escritorio (Windows SAPI5 / espeak).
+ */
+export function selectMobileSpanishVoice<T extends VoiceLike>(voices: T[]): T | null {
+  if (!Array.isArray(voices) || voices.length === 0) return null;
+
+  const naturalFirst = selectBestSpanishVoice(voices);
+  if (naturalFirst) return naturalFirst;
+
+  const spanishNonRobotic = voices.filter((v) => {
+    const lang = (v.lang || '').toLowerCase().replace('_', '-');
+    if (lang !== 'es' && !lang.startsWith('es-')) return false;
+    const name = (v.name || '').toLowerCase();
+    return !ROBOTIC_VOICE_BLOCKLIST.some((blocked) => name.includes(blocked));
+  });
+
+  if (spanishNonRobotic.length === 0) return null;
+
+  const scoreLocale = (voice: T): number => {
+    const lang = (voice.lang || '').toLowerCase().replace('_', '-');
+    const priorityIdx = SPANISH_LOCALE_PRIORITY.indexOf(lang);
+    if (priorityIdx !== -1) return (SPANISH_LOCALE_PRIORITY.length - priorityIdx) * 100;
+    return lang.startsWith('es-') ? 50 : 25;
+  };
+
+  return [...spanishNonRobotic].sort((a, b) => scoreLocale(b) - scoreLocale(a))[0] ?? null;
+}
+
+/**
  * Resuelve la prioridad exacta de reproducción "Cero robots":
  * - Reflexión personalizada -> Cloud TTS -> Voz natural del navegador -> none
  * - Reflexión de respaldo   -> MP3 estático -> Cloud TTS -> Voz natural del navegador -> none
@@ -437,7 +468,10 @@ export class HybridAudioReader implements AudioReaderEngine {
 
     const refresh = () => {
       try {
-        const best = selectBestSpanishVoice(synth.getVoices());
+        const voices = synth.getVoices();
+        const best = isMobileBrowser()
+          ? selectMobileSpanishVoice(voices)
+          : selectBestSpanishVoice(voices);
         const changed = (best !== null) !== (this.cachedBestVoice !== null);
         this.cachedBestVoice = best;
         if (changed) this.emit();
@@ -502,9 +536,17 @@ export class HybridAudioReader implements AudioReaderEngine {
     const synth = getSpeechSynthesisSafe();
     if (!synth) return false;
     try {
-      const best = selectBestSpanishVoice(synth.getVoices());
+      const voices = synth.getVoices();
+      const best = isMobileBrowser()
+        ? selectMobileSpanishVoice(voices)
+        : selectBestSpanishVoice(voices);
       if (best) {
         this.cachedBestVoice = best;
+        return true;
+      }
+      // En Android/iOS, getVoices() puede llegar vacío hasta el primer speak():
+      // mantenemos visible "Escuchar" con respaldo local en español (es-419).
+      if (isMobileBrowser()) {
         return true;
       }
     } catch {
@@ -775,18 +817,28 @@ export class HybridAudioReader implements AudioReaderEngine {
       return;
     }
 
-    const bestVoice = this.cachedBestVoice ?? selectBestSpanishVoice(synth.getVoices());
-    if (!bestVoice) {
+    const voices = synth.getVoices();
+    const bestVoice =
+      this.cachedBestVoice ??
+      (isMobileBrowser() ? selectMobileSpanishVoice(voices) : selectBestSpanishVoice(voices));
+
+    if (!bestVoice && !isMobileBrowser()) {
       this.stop();
       return;
     }
-    this.cachedBestVoice = bestVoice;
+    if (bestVoice) {
+      this.cachedBestVoice = bestVoice;
+    }
 
     const utterance = new SpeechSynthesisUtterance(this.chunks[this.currentIndex]);
     utterance.rate = DEFAULT_SPEECH_RATE;
     utterance.pitch = 1.0;
-    utterance.voice = bestVoice;
-    utterance.lang = bestVoice.lang;
+    if (bestVoice) {
+      utterance.voice = bestVoice;
+      utterance.lang = bestVoice.lang;
+    } else {
+      utterance.lang = 'es-419';
+    }
 
     utterance.onend = () => {
       if (activeSession !== this.sessionId || this.state !== 'playing') return;

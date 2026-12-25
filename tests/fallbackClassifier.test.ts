@@ -4,6 +4,11 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  executeReflectionRequest,
+  resolveConfiguredProviders,
+} from '../api/lib/reflectCore';
+import { selectMobileSpanishVoice } from '../src/services/audio';
+import {
   buildAppWhatsAppUrl,
   buildShareAppMessage,
   buildShareAppUrl,
@@ -421,5 +426,59 @@ test('F19. Cero referencias fijas a espaciodepaz.org en src/ y prioridad VITE_SI
       'Te comparto este rincón tranquilo por si algún día te provoca leer la Biblia con calma o buscar una palabra que te acompañe. Es gratis, sin registro y sin anuncios: https://mi-parroquia.vercel.app'
     )}`
   );
+});
+
+test('F20. /api/reflect devuelve debugError con detalle del fallo (Gemini compatible) y audio móvil admite voces nativas sin robots', async () => {
+  // Normalización de URL y prefijo models/ para Gemini OpenAI-compatible
+  const providers = resolveConfiguredProviders({
+    PRIMARY_API_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta',
+    PRIMARY_API_KEY: 'fake-key',
+    PRIMARY_MODEL: 'models/gemini-2.5-flash',
+  });
+  assert.equal(providers.length, 1);
+  assert.equal(providers[0].baseUrl, 'https://generativelanguage.googleapis.com/v1beta/openai');
+  assert.equal(providers[0].model, 'gemini-2.5-flash');
+
+  // Con debug: true devuelve debugError con status y detalle del proveedor, SIN filtrar el mensaje del usuario
+  const secretUserMsg = 'mi secreto personal 998877';
+  const origErr = console.error;
+  const loggedLines: string[] = [];
+  console.error = (...args: unknown[]) => {
+    loggedLines.push(args.map(String).join(' '));
+  };
+  try {
+    const failed = await executeReflectionRequest(
+      { message: secretUserMsg, debug: true },
+      {
+        env: {
+          PRIMARY_API_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/openai',
+          PRIMARY_API_KEY: 'fake-key',
+          PRIMARY_MODEL: 'gemini-2.5-flash',
+        },
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ error: { message: 'API key not valid' } }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      }
+    );
+
+    assert.equal(failed.source, 'fallback');
+    assert.ok(failed.debugError && failed.debugError.includes('HTTP 400'));
+    assert.ok(failed.debugError.includes('API key not valid'));
+    assert.equal(failed.debugError.includes(secretUserMsg), false);
+    assert.ok(loggedLines.some((l) => l.includes('HTTP 400') && l.includes('API key not valid')));
+    assert.equal(loggedLines.some((l) => l.includes(secretUserMsg)), false);
+  } finally {
+    console.error = origErr;
+  }
+
+  // En móvil admite voces nativas iOS/Android (Mónica, Paulina) pero sigue bloqueando robots Windows
+  const iosVoice = selectMobileSpanishVoice([
+    { name: 'Microsoft Helena - Spanish (Spain)', lang: 'es-ES' },
+    { name: 'Mónica', lang: 'es-ES' },
+    { name: 'Paulina', lang: 'es-MX' },
+  ]);
+  assert.equal(iosVoice?.name, 'Paulina');
 });
 

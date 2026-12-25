@@ -56,6 +56,7 @@ export interface VerifiedReflection {
   fallbackId?: string;
   fromLocalCache?: boolean;
   fallbackNotice?: string;
+  debugError?: string;
 }
 
 export interface VerseUnderstandContext {
