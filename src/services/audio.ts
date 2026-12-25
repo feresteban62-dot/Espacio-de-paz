@@ -85,7 +85,10 @@ export const DEFAULT_SPEECH_RATE = 0.93;
 export const DEFAULT_SPEECH_PITCH = 0.96;
 const DEFAULT_MAX_CHUNK_LENGTH = 175;
 const MAX_CLOUD_TTS_CHARS = 1580;
-const CLOUD_TTS_FETCH_TIMEOUT_MS = 19_000;
+export const CLOUD_TTS_FIRST_CHUNK_CHARS = 360;
+export const CLOUD_TTS_NEXT_CHUNK_CHARS = 500;
+const MAX_CLOUD_TTS_CHUNKS = 4;
+export const CLOUD_TTS_FETCH_TIMEOUT_MS = 28_000;
 // WAV silencioso mínimo de 1 muestra para desbloquear <audio> en iOS Safari dentro del gesto de usuario
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -109,6 +112,57 @@ export function truncateForCloudTts(raw: string, maxChars = MAX_CLOUD_TTS_CHARS)
   }
   const lastSpace = slice.lastIndexOf(' ');
   return (lastSpace > 40 ? slice.slice(0, lastSpace) : slice).trim();
+}
+
+/**
+ * Divide una reflexión larga en bloques breves para TTS neural (especialmente Gemini):
+ * - Primer bloque corto (<= 360 caracteres) para que el audio empiece rápido (~3–6 s).
+ * - Bloques siguientes (<= 500 caracteres) que se prefetchean mientras suena el anterior.
+ * - Respeta límites de oración/palabra y acota el máximo de bloques para cuidar la cuota.
+ */
+export function splitTextForCloudTts(
+  input: string | string[],
+  firstChunkMax = CLOUD_TTS_FIRST_CHUNK_CHARS,
+  nextChunkMax = CLOUD_TTS_NEXT_CHUNK_CHARS,
+  maxChunks = MAX_CLOUD_TTS_CHUNKS
+): string[] {
+  const combined = Array.isArray(input) ? input.join('\n\n') : input;
+  const bounded = truncateForCloudTts(combined, MAX_CLOUD_TTS_CHARS);
+  if (!bounded) return [];
+  if (bounded.length <= firstChunkMax) return [bounded];
+
+  const sentences = splitTextIntoSpeechChunks(bounded, Math.min(firstChunkMax, 240));
+  const blocks: string[] = [];
+  let current = '';
+
+  for (const sentence of sentences) {
+    const limit = blocks.length === 0 ? firstChunkMax : nextChunkMax;
+    const candidate = current ? `${current} ${sentence}` : sentence;
+    if (candidate.length <= limit || !current) {
+      current = candidate;
+    } else {
+      blocks.push(current.trim());
+      if (blocks.length >= maxChunks - 1) {
+        // El último bloque absorbe hasta su límite limpio
+        current = sentence;
+        break;
+      }
+      current = sentence;
+    }
+  }
+
+  // Si salimos temprano porque alcanzamos maxChunks - 1, anexar lo restante que quepa en el último bloque
+  if (blocks.length >= maxChunks - 1) {
+    const consumedChars = blocks.join(' ').length;
+    const remainder = bounded.slice(consumedChars).trim();
+    if (remainder) {
+      blocks.push(truncateForCloudTts(remainder, nextChunkMax));
+    }
+  } else if (current.trim()) {
+    blocks.push(truncateForCloudTts(current.trim(), blocks.length === 0 ? firstChunkMax : nextChunkMax));
+  }
+
+  return blocks.filter(Boolean).slice(0, maxChunks);
 }
 
 const ROBOTIC_VOICE_BLOCKLIST = [
@@ -518,7 +572,10 @@ export class HybridAudioReader implements AudioReaderEngine {
   private audioEl: HTMLAudioElement | null = null;
   private unlockedAudioEl: HTMLAudioElement | null = null;
   private activeFetchController: AbortController | null = null;
+  private prefetchFetchController: AbortController | null = null;
   private htmlAudioRatio = 0;
+  private cloudChunkIndex = 0;
+  private cloudChunkCount = 0;
 
   private chunks: string[] = [];
   private currentIndex = 0;
@@ -741,7 +798,9 @@ export class HybridAudioReader implements AudioReaderEngine {
   getSnapshot(): AudioStatusSnapshot {
     const ratio =
       this.activeDriver === 'html_audio'
-        ? this.htmlAudioRatio
+        ? this.cloudChunkCount > 1
+          ? Math.min(1, (this.cloudChunkIndex + this.htmlAudioRatio) / this.cloudChunkCount)
+          : this.htmlAudioRatio
         : this.chunks.length > 0
           ? Math.min(1, (this.currentIndex + 1) / this.chunks.length)
           : 0;
@@ -793,11 +852,11 @@ export class HybridAudioReader implements AudioReaderEngine {
     this.lastDebugError = null;
 
     // Desbloquear <audio> síncronamente dentro del gesto de usuario antes de cualquier await (iOS Safari)
-    const fullTextPreview = truncateForCloudTts(request.segments.join('\n\n'));
-    const cacheKeyPreview = fullTextPreview ? hashTextKey(fullTextPreview) : '';
+    const cloudChunksPreview = splitTextForCloudTts(request.segments);
+    const firstChunkKey = cloudChunksPreview[0] ? hashTextKey(cloudChunksPreview[0]) : '';
     const mayUseNetworkAudio = request.kind !== 'bible_chapter';
     if (mayUseNetworkAudio) {
-      this.unlockAudioElementSync(Boolean(fullTextPreview && !this.cloudAudioCache.has(cacheKeyPreview)));
+      this.unlockAudioElementSync(Boolean(firstChunkKey && !this.cloudAudioCache.has(firstChunkKey)));
     }
 
     // Si aún está verificando /api/tts?status=1 al cargar la app, esperar brevemente para no perder voz neural
@@ -864,22 +923,25 @@ export class HybridAudioReader implements AudioReaderEngine {
     return false;
   }
 
-  private async playCloudTts(segments: string[], activeSession: number): Promise<boolean> {
-    const fullText = truncateForCloudTts(segments.join('\n\n'));
-    if (!fullText) return false;
+  private async fetchCloudTtsChunkUrl(
+    chunkText: string,
+    activeSession: number,
+    isPrefetch: boolean
+  ): Promise<string | null> {
+    const clean = chunkText.trim();
+    if (!clean) return null;
 
-    const cacheKey = hashTextKey(fullText);
+    const cacheKey = hashTextKey(clean);
     const cachedBlobUrl = this.cloudAudioCache.get(cacheKey);
-    if (cachedBlobUrl) {
-      return await this.playHtmlAudioUrl(cachedBlobUrl, activeSession, 'cloud_tts');
-    }
-
-    this.state = 'loading';
-    this.emit();
+    if (cachedBlobUrl) return cachedBlobUrl;
 
     const debugMode = this.isAudioDebugMode();
     const controller = new AbortController();
-    this.activeFetchController = controller;
+    if (isPrefetch) {
+      this.prefetchFetchController = controller;
+    } else {
+      this.activeFetchController = controller;
+    }
     const timeoutId = setTimeout(() => controller.abort(), CLOUD_TTS_FETCH_TIMEOUT_MS);
 
     try {
@@ -887,67 +949,143 @@ export class HybridAudioReader implements AudioReaderEngine {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: fullText,
+          text: clean,
           ...(debugMode ? { debug: true } : {}),
         }),
         signal: controller.signal,
       });
 
-      if (activeSession !== this.sessionId) return false;
+      if (activeSession !== this.sessionId) return null;
 
       const ct = (res.headers.get('content-type') || '').toLowerCase();
       if (!res.ok || !ct.startsWith('audio/')) {
-        if (debugMode && ct.includes('application/json')) {
+        if (!isPrefetch && debugMode && ct.includes('application/json')) {
           const errJson = (await res.json().catch(() => ({}))) as {
             debugError?: string;
             reason?: string;
           };
           this.lastDebugError = errJson.debugError || errJson.reason || `HTTP ${res.status}`;
         }
-        this.state = 'idle';
-        this.emit();
-        return false;
+        return null;
       }
 
       const blob = await res.blob();
-      if (activeSession !== this.sessionId || blob.size === 0) {
-        this.state = 'idle';
-        this.emit();
-        return false;
-      }
+      if (activeSession !== this.sessionId || blob.size === 0) return null;
 
       const objectUrl = URL.createObjectURL(blob);
       this.cloudAudioCache.set(cacheKey, objectUrl);
-      incrementDailyTtsUsage();
-      this.emit();
-
-      return await this.playHtmlAudioUrl(objectUrl, activeSession, 'cloud_tts');
+      return objectUrl;
     } catch (err) {
-      if (activeSession === this.sessionId) {
-        if (debugMode) {
-          this.lastDebugError =
-            err instanceof Error
-              ? err.name === 'AbortError'
-                ? `timeout TTS (${CLOUD_TTS_FETCH_TIMEOUT_MS}ms)`
-                : err.message
-              : 'error de red TTS';
-        }
-        this.state = 'idle';
-        this.emit();
+      if (!isPrefetch && activeSession === this.sessionId && debugMode) {
+        this.lastDebugError =
+          err instanceof Error
+            ? err.name === 'AbortError'
+              ? `timeout TTS (${CLOUD_TTS_FETCH_TIMEOUT_MS}ms)`
+              : err.message
+            : 'error de red TTS';
       }
-      return false;
+      return null;
     } finally {
       clearTimeout(timeoutId);
-      if (this.activeFetchController === controller) {
+      if (isPrefetch && this.prefetchFetchController === controller) {
+        this.prefetchFetchController = null;
+      } else if (!isPrefetch && this.activeFetchController === controller) {
         this.activeFetchController = null;
       }
     }
   }
 
+  private async playCloudTts(segments: string[], activeSession: number): Promise<boolean> {
+    const blocks = splitTextForCloudTts(segments);
+    if (blocks.length === 0) return false;
+
+    const firstKey = hashTextKey(blocks[0]);
+    const wasFirstCached = this.cloudAudioCache.has(firstKey);
+    if (!wasFirstCached) {
+      this.state = 'loading';
+      this.emit();
+    }
+
+    const firstUrl = await this.fetchCloudTtsChunkUrl(blocks[0], activeSession, false);
+    if (!firstUrl || activeSession !== this.sessionId) {
+      if (activeSession === this.sessionId) {
+        this.state = 'idle';
+        this.emit();
+      }
+      return false;
+    }
+
+    if (!wasFirstCached) {
+      incrementDailyTtsUsage();
+    }
+
+    this.cloudChunkCount = blocks.length;
+    this.cloudChunkIndex = 0;
+
+    return await this.playCloudTtsBlockAt(blocks, 0, firstUrl, activeSession);
+  }
+
+  private async playCloudTtsBlockAt(
+    blocks: string[],
+    idx: number,
+    blockUrl: string,
+    activeSession: number
+  ): Promise<boolean> {
+    if (activeSession !== this.sessionId) return false;
+
+    this.cloudChunkIndex = idx;
+    this.cloudChunkCount = blocks.length;
+
+    // Prefetchear el siguiente bloque en paralelo mientras suena el actual
+    const nextIdx = idx + 1;
+    const nextUrlPromise: Promise<string | null> | null =
+      nextIdx < blocks.length
+        ? this.fetchCloudTtsChunkUrl(blocks[nextIdx], activeSession, true)
+        : null;
+
+    const hasNext = nextIdx < blocks.length;
+    const started = await this.playHtmlAudioUrl(
+      blockUrl,
+      activeSession,
+      'cloud_tts',
+      hasNext
+        ? () => {
+            if (activeSession !== this.sessionId || !nextUrlPromise) return;
+            void (async () => {
+              this.state = 'loading';
+              this.emit();
+              let nextUrl = await nextUrlPromise;
+              if (!nextUrl && activeSession === this.sessionId) {
+                // Reintento limpio único si el prefetch falló por red
+                nextUrl = await this.fetchCloudTtsChunkUrl(blocks[nextIdx], activeSession, false);
+              }
+              if (!nextUrl || activeSession !== this.sessionId) {
+                if (activeSession === this.sessionId) {
+                  this.state = 'idle';
+                  this.activeDriver = null;
+                  this.playbackSource = null;
+                  this.audioEl = null;
+                  this.htmlAudioRatio = 0;
+                  this.cloudChunkCount = 0;
+                  this.cloudChunkIndex = 0;
+                  this.emit();
+                }
+                return;
+              }
+              await this.playCloudTtsBlockAt(blocks, nextIdx, nextUrl, activeSession);
+            })();
+          }
+        : undefined
+    );
+
+    return started;
+  }
+
   private async playHtmlAudioUrl(
     url: string,
     activeSession: number,
-    sourceKind: 'cloud_tts' | 'static_mp3' = 'cloud_tts'
+    sourceKind: 'cloud_tts' | 'static_mp3' = 'cloud_tts',
+    onChunkEnded?: () => void
   ): Promise<boolean> {
     if (typeof Audio === 'undefined' || activeSession !== this.sessionId) return false;
 
@@ -975,11 +1113,17 @@ export class HybridAudioReader implements AudioReaderEngine {
 
     audio.onended = () => {
       if (activeSession !== this.sessionId) return;
+      if (onChunkEnded) {
+        onChunkEnded();
+        return;
+      }
       this.state = 'idle';
       this.activeDriver = null;
       this.playbackSource = null;
       this.audioEl = null;
       this.htmlAudioRatio = 0;
+      this.cloudChunkCount = 0;
+      this.cloudChunkIndex = 0;
       this.emit();
     };
 
@@ -989,6 +1133,8 @@ export class HybridAudioReader implements AudioReaderEngine {
       this.activeDriver = null;
       this.playbackSource = null;
       this.audioEl = null;
+      this.cloudChunkCount = 0;
+      this.cloudChunkIndex = 0;
       this.emit();
     };
 
@@ -1007,6 +1153,8 @@ export class HybridAudioReader implements AudioReaderEngine {
         this.activeDriver = null;
         this.playbackSource = null;
         this.audioEl = null;
+        this.cloudChunkCount = 0;
+        this.cloudChunkIndex = 0;
         this.emit();
       }
       return false;
@@ -1169,6 +1317,8 @@ export class HybridAudioReader implements AudioReaderEngine {
     this.activeDriver = null;
     this.playbackSource = null;
     this.htmlAudioRatio = 0;
+    this.cloudChunkCount = 0;
+    this.cloudChunkIndex = 0;
     this.chunks = [];
     this.currentIndex = 0;
 
@@ -1179,6 +1329,15 @@ export class HybridAudioReader implements AudioReaderEngine {
         // Ignorar
       }
       this.activeFetchController = null;
+    }
+
+    if (this.prefetchFetchController) {
+      try {
+        this.prefetchFetchController.abort();
+      } catch {
+        // Ignorar
+      }
+      this.prefetchFetchController = null;
     }
 
     if (this.audioEl) {

@@ -15,10 +15,14 @@ import {
   InMemoryTtsCache,
   MAX_TTS_TEXT_LENGTH,
   resolveTtsConfig,
+  TTS_TIMEOUT_MS,
   wrapPcm16AsWav,
 } from '../api/lib/ttsCore.ts';
 import ttsHandler from '../api/tts.ts';
 import {
+  CLOUD_TTS_FETCH_TIMEOUT_MS,
+  CLOUD_TTS_FIRST_CHUNK_CHARS,
+  CLOUD_TTS_NEXT_CHUNK_CHARS,
   DEFAULT_SPEECH_PITCH,
   DEFAULT_SPEECH_RATE,
   formatReferenceForSpeech,
@@ -27,6 +31,7 @@ import {
   resolveAudioStrategy,
   selectBestSpanishVoice,
   selectMobileSpanishVoice,
+  splitTextForCloudTts,
   splitTextIntoSpeechChunks,
   truncateForCloudTts,
 } from '../src/services/audio.ts';
@@ -320,7 +325,10 @@ test('16. Timeouts alineados (primary + backup < cliente), max_tokens=1400 y ver
 
   const vercelCfg = JSON.parse(await fs.readFile(path.join(ROOT, 'vercel.json'), 'utf8'));
   assert.ok(vercelCfg?.functions?.['api/reflect.ts']?.maxDuration >= 20);
-  assert.equal(vercelCfg?.functions?.['api/tts.ts']?.maxDuration, 20);
+  assert.equal(vercelCfg?.functions?.['api/tts.ts']?.maxDuration, 30);
+  assert.equal(TTS_TIMEOUT_MS, 26_000);
+  assert.equal(CLOUD_TTS_FETCH_TIMEOUT_MS, 28_000);
+  assert.ok(TTS_TIMEOUT_MS < CLOUD_TTS_FETCH_TIMEOUT_MS);
   assert.match(vercelCfg?.rewrites?.[0]?.source ?? '', /audio\//);
   assert.match(vercelCfg?.rewrites?.[0]?.source ?? '', /fonts\//);
 });
@@ -539,9 +547,23 @@ test('18. Seguridad y contrato de api/tts.ts y api/lib/ttsCore.ts (métodos, lí
   assert.ok(failedTts.debugError && failedTts.debugError.includes('HTTP 429'));
   assert.ok(failedTts.debugError.includes('Quota exceeded'));
 
-  // Recorte limpio por límite de oración/palabra para /api/tts
+  // Recorte limpio y fragmentación en bloques cortos para Gemini TTS (primer bloque rápido <= 360)
   const trimmed = truncateForCloudTts('Primera frase tranquila. Segunda frase demasiado larga para el corte.', 35);
   assert.equal(trimmed, 'Primera frase tranquila.');
+
+  const longReflection = [
+    'Qué alegría leer esto y compartir contigo un momento de paz hoy.',
+    'Salmo 23, versículo 1. El Señor es mi pastor, nada me falta. En verdes praderas me hace descansar y me conduce junto a arroyos tranquilos.',
+    'Cuando nos detenemos a respirar y agradecer, la mente descansa y vuelve a enfocarse en lo que realmente importa durante la jornada diaria.',
+    'Para hoy. Tómate cinco minutos tranquilos sin pantallas para agradecer por una persona cercana y encomendar el resto de tu semana.',
+    'Oración. Señor, gracias por caminar conmigo hoy y darme calma en medio de cada actividad. Amén.',
+  ];
+  const cloudBlocks = splitTextForCloudTts(longReflection);
+  assert.ok(cloudBlocks.length >= 2 && cloudBlocks.length <= 4);
+  assert.ok(cloudBlocks[0].length <= CLOUD_TTS_FIRST_CHUNK_CHARS);
+  for (let i = 1; i < cloudBlocks.length; i++) {
+    assert.ok(cloudBlocks[i].length <= CLOUD_TTS_NEXT_CHUNK_CHARS);
+  }
 
   // Envoltorio PCM -> WAV produce cabecera RIFF/WAVE válida
   const wav = wrapPcm16AsWav(new Uint8Array([0, 0, 1, 0]), 24000, 1);

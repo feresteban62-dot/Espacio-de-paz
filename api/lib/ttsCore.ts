@@ -1,5 +1,5 @@
 export const MAX_TTS_TEXT_LENGTH = 1600;
-export const TTS_TIMEOUT_MS = 16_000;
+export const TTS_TIMEOUT_MS = 26_000;
 
 export type TtsProviderKind = 'openai_compatible' | 'gemini';
 
@@ -355,7 +355,7 @@ async function synthesizeGemini(
             role: 'user',
             parts: [
               {
-                text: `Lee con voz serena, pausada, cálida y natural en español latinoamericano el siguiente texto sin añadir comentarios:\n\n${text}`,
+                text: `Lee en voz serena, cálida y pausada en español latinoamericano:\n\n${text}`,
               },
             ],
           },

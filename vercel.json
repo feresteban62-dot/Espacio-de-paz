@@ -5,7 +5,7 @@
       "maxDuration": 30
     },
     "api/tts.ts": {
-      "maxDuration": 20
+      "maxDuration": 30
     }
   },
   "headers": [
