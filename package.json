@@ -1,0 +1,25 @@
+{
+  "name": "espacio-de-paz",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "node --import ./tests/resolve-ts-hooks.mjs --test tests/phase2.test.ts tests/phase3.test.ts tests/fallbackClassifier.test.ts",
+    "bible:build": "node scripts/build-and-audit-bible.mjs",
+    "audio:generate": "node scripts/generate-calm-audio.mjs"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}

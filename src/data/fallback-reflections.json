@@ -1,0 +1,398 @@
+[
+  {
+    "id": "ansiedad",
+    "topic": "Ansiedad",
+    "polarity": "consuelo",
+    "phrases": ["ataque de ansiedad", "mucha ansiedad", "no dejo de pensar", "mente no para", "cabeza dando vueltas", "me siento agobiado", "me siento ansioso"],
+    "keywords": ["ansiedad", "ansioso", "ansiosa", "angustia", "angustiado", "angustiada", "nervios", "nervioso", "nerviosa", "estres", "estresado", "estresada", "agobio", "agobiado", "agobiada", "preocupado", "preocupada", "preocupacion", "preocupaciones", "presion", "presionado", "insomnio"],
+    "intent": "consuelo",
+    "greeting": "Qué agotador es tener la cabeza dando vueltas todo el día. Gracias por tomarte un respiro aquí.",
+    "references": [
+      { "bookId": "PHP", "chapter": 4, "verseStart": 6, "verseEnd": 7 },
+      { "bookId": "1PE", "chapter": 5, "verseStart": 7, "verseEnd": 7 }
+    ],
+    "reflection": "Cuando la ansiedad aprieta, uno siente que tiene que resolver hoy los problemas de toda la semana, y eso cansa muchísimo. Estos pasajes te recuerdan algo bien concreto: no tienes que cargar todo eso solo ni fingir que estás tranquilo.\n\nCuando Pablo escribió la carta a los Filipenses, tampoco la estaba pasando fácil. Aun así, invitó a hablar con Dios sin adornos, contarle lo que preocupa y agradecer aunque sea una cosa pequeña del día. La paz llega poco a poco cuando sueltas lo que no está en tus manos.",
+    "practicalStep": "Deja el teléfono cinco minutos, escribe en un papel qué sí puedes atender hoy y deja lo demás para mañana.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, ayúdame a bajar el ritmo. Te entrego lo que hoy me quita el sueño y te pido calma para dar un paso a la vez. Amén.",
+    "whatsappSummary": "No tienes que resolver todo hoy: suelta lo que pesa y deja que la paz te acompañe."
+  },
+  {
+    "id": "miedo-futuro",
+    "topic": "Miedo al futuro",
+    "polarity": "consuelo",
+    "phrases": ["miedo al futuro", "tengo miedo", "que va a pasar", "no se que pasara", "mucha incertidumbre", "me da miedo"],
+    "keywords": ["miedo", "temor", "futuro", "incertidumbre", "inseguridad", "inseguro", "insegura", "temeroso", "temerosa", "asustado", "asustada", "panico"],
+    "intent": "consuelo",
+    "greeting": "Es totalmente normal sentir miedo cuando miras hacia adelante y todavía no ves claro qué viene.",
+    "references": [
+      { "bookId": "ISA", "chapter": 41, "verseStart": 10, "verseEnd": 10 },
+      { "bookId": "MAT", "chapter": 6, "verseStart": 34, "verseEnd": 34 }
+    ],
+    "reflection": "Casi siempre el miedo crece cuando imaginamos escenarios difíciles donde nos vemos sin salida. Tanto Isaías como Jesús nos traen de vuelta al día de hoy: Dios no te pide adivinar el futuro, solo caminar este día sabiendo que vas acompañado.\n\nNo hace falta tener resuelto el resto del año esta noche. Lo que necesites para las decisiones que vienen va a ir apareciendo en su momento.",
+    "practicalStep": "Elige una sola cosa pequeña que sí puedes hacer hoy y deja en pausa las suposiciones sobre el mes que viene.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Dios, aunque no sé cómo va a salir todo, confío en que caminas conmigo hoy. Dame valor y mente clara. Amén.",
+    "whatsappSummary": "Aunque no veas todo el camino, hoy tienes compañía y fuerza suficiente para el siguiente paso."
+  },
+  {
+    "id": "tristeza",
+    "topic": "Tristeza",
+    "polarity": "consuelo",
+    "phrases": ["estoy muy triste", "me siento triste", "ganas de llorar", "corazon roto", "sin ganas de nada", "estoy decaido"],
+    "keywords": ["triste", "tristeza", "llorar", "llorando", "desanimo", "desanimado", "desanimada", "decaido", "decaida", "dolor", "pena", "abatido", "quebrantado", "vacio", "decepcion", "decepcionado"],
+    "intent": "consuelo",
+    "greeting": "Qué difícil es pasar por días así. No tienes que fingir que estás bien ni resolverlo todo hoy.",
+    "references": [
+      { "bookId": "PSA", "chapter": 34, "verseStart": 18, "verseEnd": 18 },
+      { "bookId": "MAT", "chapter": 11, "verseStart": 28, "verseEnd": 28 }
+    ],
+    "reflection": "A veces sentimos que hay que mostrarse fuertes todo el tiempo, pero llorar o quedarse sin ánimo también es parte de ser humano. El salmista dice sin rodeos que Dios se acerca justo a quienes están rotos por dentro.\n\nJesús tampoco pide que llegues perfecto: invita a venir cansado y con carga para descansar un rato. Hoy no necesitas grandes respuestas, solo permitirte respirar y dejarte acompañar.",
+    "practicalStep": "Date permiso de descansar hoy sin culpa y, si puedes, escríbele un mensaje corto a alguien de confianza para no pasar el día en silencio.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, tú ves cómo estoy hoy. Acompáñame en este día difícil y devuélveme poco a poco las fuerzas. Amén.",
+    "whatsappSummary": "Cuando no tienes fuerzas ni ánimo, Dios se acerca para darte descanso sin exigirte nada."
+  },
+  {
+    "id": "duelo",
+    "topic": "Duelo",
+    "polarity": "consuelo",
+    "phrases": ["perdi a mi", "fallecio mi", "murio mi", "en duelo", "de luto", "extraño mucho a"],
+    "keywords": ["duelo", "luto", "murio", "fallecio", "perdida", "despedida", "muerte", "difunto", "difunta", "ausencia", "funeral", "sepelio"],
+    "intent": "consuelo",
+    "greeting": "Siento de verdad tu pérdida. Extrañar a alguien que quieres tanto duele hondo y toma tiempo.",
+    "references": [
+      { "bookId": "PSA", "chapter": 23, "verseStart": 4, "verseEnd": 4 },
+      { "bookId": "REV", "chapter": 21, "verseStart": 4, "verseEnd": 4 }
+    ],
+    "reflection": "El duelo no tiene fecha límite ni una manera única de vivirse. El Salmo 23 no niega lo oscuro que se siente perder a alguien, pero recuerda que incluso en ese tramo duro no caminas solo.\n\nLa promesa de Apocalipsis sostiene la esperanza de que el dolor y las despedidas no tienen la última palabra. Recordar con cariño y llorar cuando haga falta también ayuda a sanar.",
+    "practicalStep": "Hoy recuerda con calma un momento bonito que viviste con esa persona y acepta un abrazo o una llamada de quienes te quieren.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, sostén a nuestra familia en esta ausencia. Acompáñanos cada día y danos consuelo verdadero. Amén.",
+    "whatsappSummary": "En medio de una pérdida no caminas solo: el cariño vivido permanece y la esperanza te sostiene."
+  },
+  {
+    "id": "soledad",
+    "topic": "Soledad",
+    "polarity": "consuelo",
+    "phrases": ["me siento solo", "me siento sola", "muy solo", "muy sola", "sin amigos", "nadie me entiende", "me siento abandonado"],
+    "keywords": ["soledad", "abandonado", "abandonada", "aislado", "aislada", "aislamiento", "incomprendido", "incomprendida"],
+    "intent": "consuelo",
+    "greeting": "Sentirse solo pesa mucho, incluso cuando hay gente alrededor. Qué bueno que te acercaste a conversar aquí.",
+    "references": [
+      { "bookId": "PSA", "chapter": 139, "verseStart": 1, "verseEnd": 3 },
+      { "bookId": "JOS", "chapter": 1, "verseStart": 9, "verseEnd": 9 }
+    ],
+    "reflection": "Lo que más duele de la soledad es sentir que nadie nota lo que te pasa por dentro. El Salmo 139 recuerda que Dios sí te conoce bien: sabe cómo empieza tu día, qué te preocupa y dónde te cuesta más.\n\nEsa cercanía no reemplaza a las personas, pero sí te da ánimo para abrir una pequeña puerta hacia afuera: una llamada breve, un saludo o acercarte a una comunidad donde puedan escucharte.",
+    "practicalStep": "Mándale hoy un saludo corto a un amigo, familiar o vecino con quien hace tiempo no conversas.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, acompáñame hoy en el silencio y pon en mi camino personas sinceras con quienes compartir la vida. Amén.",
+    "whatsappSummary": "Aunque hoy te sientas solo, Dios te conoce bien y camina contigo en cada paso."
+  },
+  {
+    "id": "perdon",
+    "topic": "Perdón",
+    "polarity": "consuelo",
+    "phrases": ["me cuesta perdonar", "no puedo perdonar", "me hirio", "me lastimo", "me ofendio", "guardar rencor", "soltar el rencor"],
+    "keywords": ["perdon", "perdonar", "rencor", "herida", "ofensa", "ofendio", "reconciliacion", "resentimiento", "traicion"],
+    "intent": "consuelo",
+    "greeting": "Cargar con una herida o con un rencor que no se va desgasta muchísimo. Querer soltar eso ya vale un montón.",
+    "references": [
+      { "bookId": "EPH", "chapter": 4, "verseStart": 31, "verseEnd": 32 },
+      { "bookId": "1JN", "chapter": 1, "verseStart": 9, "verseEnd": 9 }
+    ],
+    "reflection": "Perdonar a alguien que te lastimó casi nunca ocurre de un día para otro. No significa hacer como que no pasó nada ni aceptar malos tratos; significa decidir que ese rencor no va a mandar sobre tu paz.\n\nLa invitación de Efesios es ir soltando la amargura poco a poco, sabiendo que Dios nos da fuerzas cuando nuestras propias ganas todavía no alcanzan.",
+    "practicalStep": "Si hoy te pesa una ofensa, entrégale a Dios ese enojo en voz baja para empezar a cuidar tu propia paz.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, sana esta herida y ayúdame a soltar poco a poco el rencor para volver a vivir tranquilo. Amén.",
+    "whatsappSummary": "El perdón no borra lo que pasó, pero te devuelve la libertad para seguir adelante en paz."
+  },
+  {
+    "id": "gratitud",
+    "topic": "Gratitud",
+    "polarity": "gratitud",
+    "phrases": ["gracias a dios", "dar gracias", "doy gracias", "buena noticia", "que buen dia", "muy agradecido", "muy agradecida", "estoy feliz", "sali de esa etapa"],
+    "keywords": ["gracias", "gratitud", "agradecido", "agradecida", "alegria", "feliz", "felicidad", "bendicion", "bendecido", "bendecida", "celebrar", "celebracion", "milagro", "logre"],
+    "intent": "gratitud",
+    "greeting": "¡Qué alegría leer algo tan bueno! Da mucho gusto celebrar contigo este motivo de gratitud.",
+    "references": [
+      { "bookId": "PSA", "chapter": 118, "verseStart": 24, "verseEnd": 24 },
+      { "bookId": "1TH", "chapter": 5, "verseStart": 16, "verseEnd": 18 }
+    ],
+    "reflection": "Con las carreras de todos los días, a veces recibimos una buena noticia y al rato ya estamos pensando en el siguiente pendiente. Frenar un minuto para decir «gracias» ayuda a disfrutar de verdad lo que hoy salió bien.\n\nTanto el salmo como la carta a los Tesalonicenses animan a cuidar ese agradecimiento y compartirlo: cuando alguien comparte su alegría con humildad, termina animando también a los que tiene cerca.",
+    "practicalStep": "Cuéntale hoy tu buena noticia a alguien que te quiera bien o ten un detalle sencillo con alguien que esté necesitando ánimo.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Gracias, Señor, por esta alegría y por cuidar de nosotros. Ayúdame a compartir este bien con otros. Amén.",
+    "whatsappSummary": "Detenerse a dar gracias alegra el día y contagia ánimo a quienes nos rodean."
+  },
+  {
+    "id": "gozo-presencia",
+    "topic": "Gozo y presencia de Dios",
+    "polarity": "gratitud",
+    "phrases": ["en su presencia", "senti su presencia", "senti en su presencia", "presencia de dios", "dios me dio tranquilidad", "dios me dio paz", "vivir mis dias asi", "alegre y contento", "estoy en paz", "siento paz", "me dio paz"],
+    "keywords": ["presencia", "gozo", "alegre", "contento", "contenta", "pleno", "plena"],
+    "intent": "gratitud",
+    "greeting": "Qué bonito lo que viviste hoy. Cuando la paz de Dios se siente tan real, dan ganas de guardar ese momento para siempre.",
+    "references": [
+      { "bookId": "PSA", "chapter": 16, "verseStart": 11, "verseEnd": 11 },
+      { "bookId": "PHP", "chapter": 4, "verseStart": 4, "verseEnd": 4 }
+    ],
+    "reflection": "Hay días en los que todo se acomoda por dentro y uno descubre que estar cerca de Dios no es una obligación pesada, sino un verdadero descanso. El salmista habla justo de eso: disfrutar de la vida sabiendo que caminas en su presencia.\n\nAunque no todos los días se sientan igual de intensos, ese deseo de vivir así es una muy buena brújula. Cuidar pequeños ratos de gratitud y silencio cada mañana ayuda a que esta alegría eche raíces.",
+    "practicalStep": "Guarda hoy una nota corta recordando cómo te sentiste y reserva mañana cinco minutos tranquilos para volver a dar gracias.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Gracias, Señor, por este día tan bueno y por hacerte sentir tan cerca. Enséñame a cuidar cada día este caminar contigo. Amén.",
+    "whatsappSummary": "Qué regalo sentir la presencia de Dios y disfrutar el día con alegría y paz."
+  },
+  {
+    "id": "fe-crecimiento",
+    "topic": "Crecer en la fe",
+    "polarity": "gratitud",
+    "phrases": ["acercarme mas a dios", "acercarme a dios", "crecer espiritualmente", "crecer en la fe", "ser mas constante", "conocer mas a dios", "mejorar mi relacion con dios", "fortalecer mi fe"],
+    "keywords": ["constante", "constancia", "espiritualmente", "madurar", "discipulado", "habito"],
+    "intent": "gratitud",
+    "greeting": "Qué buen deseo tienes de acercarte más a Dios y caminar con constancia. Eso ya es un primer paso muy valioso.",
+    "references": [
+      { "bookId": "COL", "chapter": 2, "verseStart": 6, "verseEnd": 7 },
+      { "bookId": "JAS", "chapter": 4, "verseStart": 8, "verseEnd": 8 }
+    ],
+    "reflection": "Crecer en la fe no se trata de hacer promesas gigantes imposibles de cumplir, sino de echar raíces poco a poco, como dice Colosenses. Diez minutos honestos todos los días construyen mucho más que un impulso de una sola semana.\n\nSantiago deja una promesa sencilla y directa: cada paso que das para acercarte a Dios, él ya salió a tu encuentro.",
+    "practicalStep": "Elige un horario pequeño y realista —por ejemplo cinco minutos con un salmo al levantarte— y pruébalo esta semana sin presionarte.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, acompáñame en este deseo de conocerte mejor. Dame constancia sencilla y un corazón atento cada día. Amén.",
+    "whatsappSummary": "Crecer en la fe empieza con pasos pequeños y constantes: acércate a Dios y él se acerca a ti."
+  },
+  {
+    "id": "cansancio",
+    "topic": "Cansancio",
+    "polarity": "consuelo",
+    "phrases": ["demasiado cansado", "demasiado cansada", "muy cansado", "muy cansada", "no me dan las fuerzas", "sin fuerzas", "estoy agotado", "estoy agotada", "ya no doy mas", "cansado del trabajo", "cansada del trabajo"],
+    "keywords": ["cansado", "cansada", "cansancio", "agotado", "agotada", "agotamiento", "extenuado", "fatiga", "fatigado", "desgaste", "exhausto", "exhausta"],
+    "intent": "consuelo",
+    "greeting": "Se nota que llevas días empujando con todo y el cuerpo ya está pidiendo tregua. Qué bueno que te detuviste un momento.",
+    "references": [
+      { "bookId": "MAT", "chapter": 11, "verseStart": 28, "verseEnd": 30 },
+      { "bookId": "ISA", "chapter": 40, "verseStart": 29, "verseEnd": 29 }
+    ],
+    "reflection": "A veces confundimos descansar con ser flojos, pero el cuerpo y la mente tienen límites reales. Jesús mismo invitaba a los que venían agotados por la rutina a acercarse a él para recuperar aire.\n\nIsaías recuerda que Dios da fuerzas justo al cansado y al que siente que ya no le queda batería. Hoy no tienes que demostrarte nada a ti mismo ni a nadie.",
+    "practicalStep": "Hoy elige descansar de verdad al terminar tus deberes básicos: acuéstate un poco antes o suelta una tarea que puede esperar a mañana.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, hoy estoy sin fuerzas. Renueva mi cuerpo y mi mente, y ayúdame a descansar sin culpa. Amén.",
+    "whatsappSummary": "Descansar también hace falta: Dios renueva las fuerzas del cansado."
+  },
+  {
+    "id": "culpa-nuevo-comienzo",
+    "topic": "Culpa y nuevo comienzo",
+    "polarity": "consuelo",
+    "phrases": ["siento mucha culpa", "me siento culpable", "por lo que hice", "volver a empezar", "empezar de nuevo", "le falle a dios", "cometi un error", "me equivoque mucho"],
+    "keywords": ["culpa", "culpable", "arrepentido", "arrepentida", "arrepentimiento", "pecado", "falle", "equivoque", "remordimiento", "verguenza"],
+    "intent": "consuelo",
+    "greeting": "Cargar con culpa por algo que hiciste pesa muchísimo, pero querer volver a empezar con Dios es una señal muy sana.",
+    "references": [
+      { "bookId": "1JN", "chapter": 1, "verseStart": 9, "verseEnd": 9 },
+      { "bookId": "2CO", "chapter": 5, "verseStart": 17, "verseEnd": 17 }
+    ],
+    "reflection": "Cuando metemos la pata, es fácil quedarse atrapado dándole vueltas al error y pensar que Dios está decepcionado para siempre. La promesa de 1 Juan dice justo lo contrario: si reconoces con sinceridad lo que pasó, Dios perdona y limpia de verdad.\n\nEn Cristo no quedas definido para siempre por tu peor fallo. Siempre hay espacio para levantarse, aprender y caminar distinto desde hoy.",
+    "practicalStep": "Háblale a Dios con total honestidad sobre lo que pasó, repara lo que esté en tus manos y suelta el castigo interno para empezar de nuevo.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, reconozco con sinceridad donde fallé. Gracias por tu perdón y por darme la oportunidad de empezar de nuevo hoy. Amén.",
+    "whatsappSummary": "Un error no define el resto de tu historia: en Dios siempre hay perdón y un nuevo comienzo."
+  },
+  {
+    "id": "silencio-duda",
+    "topic": "Silencio y dudas en la fe",
+    "polarity": "consuelo",
+    "phrases": ["dios esta lejos", "siento que dios esta lejos", "no me escucha", "dios no me escucha", "no siento a dios", "dudas en mi fe", "me cuesta creer", "oro pero siento", "dios guarda silencio"],
+    "keywords": ["duda", "dudas", "dudar", "lejos", "esceptico", "incredulidad"],
+    "intent": "consuelo",
+    "greeting": "Hablar con honestidad cuando sientes silencio o dudas requiere valor. No eres el primero al que le pasa, ni te saca del amor de Dios.",
+    "references": [
+      { "bookId": "MRK", "chapter": 9, "verseStart": 24, "verseEnd": 24 },
+      { "bookId": "PSA", "chapter": 42, "verseStart": 5, "verseEnd": 5 }
+    ],
+    "reflection": "En el Evangelio de Marcos, un papá desesperado le dijo a Jesús con total franqueza: «Creo, pero ayúdame a no dudar». Y Jesús no lo regañó ni lo rechazó por ser honesto; lo escuchó y lo ayudó.\n\nIncluso los salmos están llenos de preguntas cuando Dios parece en silencio. La fe madura no es fingir que nunca tienes preguntas, sino seguir conversando con Dios aun cuando no sientes emociones fuertes.",
+    "practicalStep": "Hoy dile a Dios en una oración corta exactamente cómo estás —incluso tus dudas— sin usar frases de memoria.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, hoy siento distancia y preguntas. Ayúdame en medio de mis dudas y recuérdame que sigues cerca aunque no te sienta. Amén.",
+    "whatsappSummary": "Tener dudas sinceras no te aleja de Dios: puedes hablarle con total verdad tal como estás."
+  },
+  {
+    "id": "conflictos-relaciones",
+    "topic": "Conflictos y relaciones",
+    "polarity": "consuelo",
+    "phrases": ["pelea fuerte", "tuve una pelea", "con mi pareja", "discuti con", "discusion con", "no se como arreglarlo", "problemas con mi pareja", "conflicto con", "peleamos mucho"],
+    "keywords": ["pelea", "peleas", "discusion", "discutimos", "conflicto", "conflictos", "pareja", "novio", "novia", "amistad", "malentendido", "desacuerdo"],
+    "intent": "consuelo",
+    "greeting": "Una pelea fuerte con alguien que quieres deja un nudo muy incómodo. Qué bueno que buscas cómo manejarlo con calma.",
+    "references": [
+      { "bookId": "JAS", "chapter": 1, "verseStart": 19, "verseEnd": 19 },
+      { "bookId": "ROM", "chapter": 12, "verseStart": 18, "verseEnd": 18 }
+    ],
+    "reflection": "Cuando el enojo todavía está caliente, casi cualquier frase termina empeorando las cosas. Santiago da una regla muy práctica: escuchar primero, hablar despacio y darle tiempo al enojo para que baje.\n\nRomanos añade algo igual de realista: haz todo lo que esté de tu parte por buscar la paz, con respeto y sin perder tu dignidad, sabiendo que el otro también tiene que poner su parte.",
+    "practicalStep": "Espera a que baje la tensión antes de escribir o hablar, y cuando lo hagas empieza explicando cómo te sentiste sin atacar.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, ayúdanos a bajarnos del orgullo, escucharnos con respeto y buscar caminos de paz en esta relación. Amén.",
+    "whatsappSummary": "Escuchar primero y hablar cuando baja el enojo abre caminos de paz en cualquier relación."
+  },
+  {
+    "id": "familia",
+    "topic": "Familia",
+    "polarity": "consuelo",
+    "phrases": ["en mi familia", "en casa", "con mis hijos", "con mis padres", "mi matrimonio", "problemas familiares"],
+    "keywords": ["familia", "familiar", "esposo", "esposa", "matrimonio", "hijo", "hijos", "hija", "hijas", "padres", "madre", "padre", "hermano", "hermana", "hogar"],
+    "intent": "consuelo",
+    "greeting": "La familia es de lo que más queremos y, justo por eso, cuando hay roces en casa nos duele más.",
+    "references": [
+      { "bookId": "COL", "chapter": 3, "verseStart": 12, "verseEnd": 14 },
+      { "bookId": "PRO", "chapter": 15, "verseStart": 1, "verseEnd": 1 }
+    ],
+    "reflection": "Convivir bajo el mismo techo con personas de distintos caracteres y ritmos requiere mucha paciencia. Colosenses no habla de familias perfectas, sino de elegir cada día la compasión, el respeto y las ganas de entenderse.\n\nProverbios da un consejo súper práctico para la vida diaria: la manera en que respondemos puede bajar la tensión o encender una pelea más grande. Cuidar el tono en casa cambia mucho el ambiente.",
+    "practicalStep": "Si hoy surge un momento tenso en casa, respira unos segundos antes de contestar y busca entender qué está sintiendo la otra persona.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, cuida a nuestra familia. Danos paciencia, buen trato y oídos dispuestos para escucharnos mejor. Amén.",
+    "whatsappSummary": "En casa, responder con calma y buen trato construye paz donde antes había tensión."
+  },
+  {
+    "id": "trabajo",
+    "topic": "Trabajo",
+    "polarity": "consuelo",
+    "phrases": ["sin trabajo", "buscando trabajo", "problemas economicos", "muchas deudas", "en el trabajo", "en mi empleo"],
+    "keywords": ["trabajo", "empleo", "jefe", "oficina", "negocio", "dinero", "economia", "deudas", "desempleo", "sustento", "sueldo", "salario"],
+    "intent": "consuelo",
+    "greeting": "El trabajo y los gastos diarios pueden generar mucha presión; haces muy bien en hacer una pausa para ponerlo en orden.",
+    "references": [
+      { "bookId": "COL", "chapter": 3, "verseStart": 23, "verseEnd": 23 },
+      { "bookId": "PSA", "chapter": 37, "verseStart": 5, "verseEnd": 5 }
+    ],
+    "reflection": "Ya sea que estés pasando presión laboral, apretado con las cuentas o buscando una nueva oportunidad, recuerda que tu valor como persona no depende de un cargo ni de cuánto entra este mes.\n\nColosenses anima a hacer bien lo que está en nuestras manos con honestidad, y el Salmo 37 invita a confiarle a Dios los resultados después de hacer nuestra parte. Trabajar con ganas y descansar a tiempo van juntos.",
+    "practicalStep": "Anota las tres tareas más importantes de hoy, hazlas con calma y al terminar tu jornada date un rato real para desconectarte.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, pongo en tus manos mi trabajo y las necesidades de mi casa. Abre puertas buenas y dame sabiduría y descanso. Amén.",
+    "whatsappSummary": "Haz hoy tu parte con honestidad y confía en que Dios sostiene tu esfuerzo y abre camino."
+  },
+  {
+    "id": "paciencia",
+    "topic": "Paciencia",
+    "polarity": "consuelo",
+    "phrases": ["cansado de esperar", "no llega la respuesta", "tarda mucho", "perdiendo la paciencia", "me cuesta esperar"],
+    "keywords": ["paciencia", "esperar", "espera", "desesperado", "desesperada", "desesperacion", "frustracion", "frustrado", "frustrada", "perseverancia"],
+    "intent": "consuelo",
+    "greeting": "Esperar cuando uno quiere una solución ya cansa y frustra; es muy comprensible que te sientas así.",
+    "references": [
+      { "bookId": "ISA", "chapter": 40, "verseStart": 31, "verseEnd": 31 },
+      { "bookId": "ROM", "chapter": 12, "verseStart": 12, "verseEnd": 12 }
+    ],
+    "reflection": "Cuando algo se demora, es fácil pensar que estamos estancados o perdiendo el tiempo. Pero muchos procesos importantes maduran despacio, aunque por fuera parezca que nada se mueve.\n\nIsaías recuerda que quienes confían en Dios van recibiendo fuerzas nuevas a medida que avanzan: algunos días para correr, y otros simplemente para dar un paso más sin rendirse. Ir despacio también es avanzar.",
+    "practicalStep": "Reconoce un avance pequeño que sí lograste en las últimas semanas y evita compararte con el ritmo de los demás.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, ayúdame a esperar sin perder la calma y dame fuerzas frescas mientras llega la respuesta. Amén.",
+    "whatsappSummary": "Ir despacio también es avanzar: poco a poco se renuevan las fuerzas cuando confías."
+  },
+  {
+    "id": "sabiduria",
+    "topic": "Sabiduría",
+    "polarity": "estudio",
+    "phrases": ["no se que hacer", "tomar una decision", "necesito consejo", "necesito sabiduria", "pido sabiduria", "que decision tomar"],
+    "keywords": ["sabiduria", "consejo", "orientacion", "confundido", "confundida", "confusion", "eleccion", "elegir", "discernimiento", "decision", "decidir"],
+    "intent": "estudio",
+    "greeting": "Detenerte a pensar antes de decidir habla muy bien de ti; buscar claridad siempre ahorra dolores de cabeza.",
+    "references": [
+      { "bookId": "JAS", "chapter": 1, "verseStart": 5, "verseEnd": 5 },
+      { "bookId": "PRO", "chapter": 3, "verseStart": 5, "verseEnd": 6 }
+    ],
+    "reflection": "En la Biblia, ser sabio no significa saberlo todo ni tener la vida resuelta, sino tomar decisiones con los pies en la tierra, honestidad y respeto por los demás. Santiago dice algo muy directo: si te falta claridad, pídesela a Dios, porque la da con gusto y sin regañarte.\n\nProverbios añade algo igual de sano: no te fíes solo del apuro del momento. Orar, pensar con calma y escuchar a alguien maduro que te aprecie ayuda muchísimo a ver mejor.",
+    "practicalStep": "Escribe en una hoja tus opciones con calma, convérsalo con una persona sensata de tu confianza y evita decidir con cansancio o apuro.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, dame claridad para ver bien lo que conviene y humildad para elegir el buen camino. Amén.",
+    "whatsappSummary": "Pedir sabiduría con humildad aclara la mente y ayuda a decidir con paz."
+  },
+  {
+    "id": "esperanza",
+    "topic": "Esperanza",
+    "polarity": "consuelo",
+    "phrases": ["necesito esperanza", "perdi la esperanza", "necesito aliento", "palabra de animo", "seguir adelante"],
+    "keywords": ["esperanza", "aliento", "animo", "desesperanza", "promesa"],
+    "intent": "consuelo",
+    "greeting": "Aunque el día venga cuesta arriba, buscar una palabra de ánimo ya muestra que no te has rendido.",
+    "references": [
+      { "bookId": "ROM", "chapter": 15, "verseStart": 13, "verseEnd": 13 },
+      { "bookId": "JER", "chapter": 29, "verseStart": 11, "verseEnd": 11 }
+    ],
+    "reflection": "Tener esperanza no es tapar los problemas con una sonrisa falsa; es saber que este momento difícil no es el final de tu historia. Cuando Jeremías escribió estas palabras, su pueblo llevaba años pasando trabajo lejos de casa, y aun ahí recibió una promesa de futuro.\n\nRomanos recuerda que Dios puede ir llenando tu día de calma y confianza real, paso a paso, incluso mientras las cosas todavía se acomodan.",
+    "practicalStep": "Guarda uno de estos versículos y vuelve a leerlo mañana temprano antes de revisar mensajes o noticias.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, renueva mi ánimo hoy y ayúdame a mirar el mañana con confianza tranquila. Amén.",
+    "whatsappSummary": "Este momento difícil no es el final de tu historia: siempre se puede volver a empezar con esperanza."
+  },
+  {
+    "id": "paz",
+    "topic": "Paz y descanso cuando falta calma",
+    "polarity": "consuelo",
+    "phrases": ["no tengo paz", "sin paz", "ni tranquilidad", "perdi la paz", "perdi la tranquilidad", "necesito paz", "necesito calma", "busco paz", "no puedo dormir", "no me deja dormir", "mucha inquietud"],
+    "keywords": ["inquietud", "intranquilo", "intranquila", "desvelo", "sosiego", "ruido", "dormir"],
+    "intent": "consuelo",
+    "greeting": "Ojalá este pequeño rato te ayude a bajar revoluciones y encontrar un poco de tranquilidad.",
+    "references": [
+      { "bookId": "JHN", "chapter": 14, "verseStart": 27, "verseEnd": 27 },
+      { "bookId": "PSA", "chapter": 4, "verseStart": 8, "verseEnd": 8 }
+    ],
+    "reflection": "Jesús habló de su paz justo la noche antes de vivir su momento más difícil. Eso muestra que la paz verdadera no aparece solo cuando todo sale perfecto, sino cuando por dentro sabes que estás cuidado.\n\nEl Salmo 4 recoge esa misma tranquilidad al final de la jornada: poder acostarse, soltar los pendientes y descansar confiando en Dios.",
+    "practicalStep": "Tómate tres minutos hoy para respirar lento, relajar los hombros y leer despacio uno de estos pasajes.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, regálame tu paz hoy para descansar tranquilo y soltar lo que me inquieta. Amén.",
+    "whatsappSummary": "La paz verdadera no depende de que todo esté perfecto afuera, sino de descansar confiados por dentro."
+  },
+  {
+    "id": "oracion",
+    "topic": "Oración",
+    "polarity": "estudio",
+    "phrases": ["como orar", "aprender a orar", "hablar con dios", "quiero orar", "ensenar a orar", "como rezar"],
+    "keywords": ["orar", "oracion", "rezar", "rezo", "interceder", "devocional"],
+    "intent": "estudio",
+    "greeting": "Querer hablar con Dios con sencillez es de las cosas más naturales y buenas que podemos hacer.",
+    "references": [
+      { "bookId": "MAT", "chapter": 6, "verseStart": 6, "verseEnd": 6 },
+      { "bookId": "PSA", "chapter": 145, "verseStart": 18, "verseEnd": 18 }
+    ],
+    "reflection": "A veces creemos que para orar hacen falta palabras rebuscadas o discursos largos, pero Jesús enseñó todo lo contrario: buscar un momento tranquilo y hablar con naturalidad, como quien conversa con un Padre que ya conoce lo que vives.\n\nEl Salmo 145 dice claro que Dios está cerca de cualquiera que lo busca con sinceridad. Una oración corta con tus propias palabras —dando gracias, pidiendo ayuda o simplemente en silencio— ya cuenta muchísimo.",
+    "practicalStep": "Busca cinco minutos tranquilos hoy y dile a Dios con tus palabras tres cosas: algo por lo que agradeces, algo que te preocupa y alguien a quien quieres encomendar.",
+    "outline": { "title": "", "hook": "", "points": [], "closing": "" },
+    "optionalPrayer": "Señor, enséñame a conversar contigo con sencillez y confianza cada día. Amén.",
+    "whatsappSummary": "Orar no requiere frases complicadas: basta hablar con Dios con sinceridad y calma."
+  },
+  {
+    "id": "dar-unas-palabras",
+    "topic": "Dar unas palabras",
+    "polarity": "mensaje",
+    "phrases": ["preparar una charla", "preparar un mensaje", "preparar una predica", "dar unas palabras", "palabras para", "hablar en publico", "reflexion para", "devocional para", "jovenes de mi iglesia", "grupo de jovenes"],
+    "keywords": ["charla", "predica", "predicar", "discurso", "bosquejo", "ensenanza", "congreso", "celula", "parroquia", "reunion"],
+    "intent": "mensaje",
+    "greeting": "Qué bonito gesto preparar unas palabras para animar a otros. Aquí tienes una base clara que puedes adaptar a tu grupo.",
+    "references": [
+      { "bookId": "PSA", "chapter": 119, "verseStart": 105, "verseEnd": 105 },
+      { "bookId": "MAT", "chapter": 5, "verseStart": 14, "verseEnd": 16 }
+    ],
+    "reflection": "Cuando te toca hablar frente a un grupo, la familia o la iglesia, lo que más conecta no son las frases complicadas, sino hablar claro, con respeto y con ejemplos de la vida de todos los días.\n\nUsa este bosquejo como guía y cámbiale cualquier ejemplo por una historia cercana que conozcan quienes te van a escuchar.",
+    "practicalStep": "Léele el bosquejo en voz alta a alguien o frente al espejo una vez para quedarte solo con las ideas principales y hablar natural.",
+    "outline": {
+      "title": "Una luz sencilla para el día a día",
+      "hook": "A todos nos ha pasado entrar a un cuarto oscuro buscando aunque sea la linterna del teléfono para no tropezar. Hoy quiero compartir cómo la Palabra nos orienta en decisiones concretas de la semana.",
+      "points": [
+        {
+          "heading": "1. No necesitas ver todo el año, solo el próximo paso",
+          "detail": "El Salmo 119 compara la Palabra con una lámpara para los pies: quizá no ilumina toda la carretera, pero sí te muestra dónde pisar bien hoy en el trabajo, la casa o las amistades."
+        },
+        {
+          "heading": "2. La fe se nota en el trato diario",
+          "detail": "Jesús dice que la luz no se esconde. Lo que aprendemos de Dios se ve sobre todo en cómo escuchamos, perdonamos y tratamos a la gente que tenemos cerca."
+        },
+        {
+          "heading": "3. Un gesto pequeño puede cambiarle el día a alguien",
+          "detail": "No hace falta un micrófono para ayudar: una llamada, una visita o un favor a tiempo pueden darle respiro a alguien que hoy la está pasando mal."
+        }
+      ],
+      "closing": "Que hoy nos llevemos una idea concreta: cuidar nuestra paz por dentro y regalar un gesto de bien esta semana a alguien cerca de nosotros."
+    },
+    "optionalPrayer": "Señor, ayúdame a hablar con sencillez, respeto y cariño para animar a quienes me escuchen. Amén.",
+    "whatsappSummary": "Unas palabras sencillas, honestas y dichas con cariño pueden animar el día de cualquiera."
+  }
+]

@@ -1,0 +1,322 @@
+export const MAX_TTS_TEXT_LENGTH = 1600;
+export const TTS_TIMEOUT_MS = 15_000;
+
+export type TtsProviderKind = 'openai_compatible' | 'gemini';
+
+export interface TtsConfig {
+  provider: TtsProviderKind;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  voice: string;
+}
+
+export interface TtsAudioResult {
+  ok: boolean;
+  available: boolean;
+  status: number;
+  audioBuffer?: Uint8Array;
+  contentType?: string;
+  error?: string;
+  reason?: string;
+}
+
+/**
+ * Lee la configuración TTS estrictamente desde variables de entorno.
+ * Nunca fija claves ni modelos obsoletos hardcodeados.
+ */
+export function resolveTtsConfig(
+  env: Record<string, string | undefined>
+): TtsConfig | null {
+  const rawProvider = (env.TTS_PROVIDER || '').trim().toLowerCase();
+  const apiKey = (env.TTS_API_KEY || '').trim();
+  const model = (env.TTS_MODEL || '').trim();
+  const voice = (env.TTS_VOICE || '').trim();
+  let baseUrl = (env.TTS_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+  if (!apiKey || !model) {
+    return null;
+  }
+
+  const provider: TtsProviderKind | null =
+    rawProvider === 'openai_compatible' || rawProvider === 'gemini'
+      ? rawProvider
+      : baseUrl.includes('generativelanguage.googleapis.com')
+        ? 'gemini'
+        : baseUrl
+          ? 'openai_compatible'
+          : null;
+
+  if (!provider) {
+    return null;
+  }
+
+  if (!baseUrl) {
+    if (provider === 'gemini') {
+      baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
+    } else {
+      return null;
+    }
+  }
+
+  return {
+    provider,
+    baseUrl,
+    apiKey,
+    model,
+    voice,
+  };
+}
+
+/**
+ * Envuelve audio PCM lineal (audio/L16) devuelto por Gemini en una cabecera WAV estándar
+ * para reproducción nativa en <audio> en cualquier navegador móvil o de escritorio.
+ */
+export function wrapPcm16AsWav(pcmBytes: Uint8Array, sampleRate = 24000, channels = 1): Uint8Array {
+  const headerSize = 44;
+  const totalSize = headerSize + pcmBytes.length;
+  const out = new Uint8Array(totalSize);
+  const view = new DataView(out.buffer);
+
+  const writeAscii = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) {
+      out[offset + i] = str.charCodeAt(i);
+    }
+  };
+
+  const bitsPerSample = 16;
+  const byteRate = (sampleRate * channels * bitsPerSample) / 8;
+  const blockAlign = (channels * bitsPerSample) / 8;
+
+  writeAscii(0, 'RIFF');
+  view.setUint32(4, totalSize - 8, true);
+  writeAscii(8, 'WAVE');
+  writeAscii(12, 'fmt ');
+  view.setUint32(16, 16, true); // PCM chunk size
+  view.setUint16(20, 1, true); // PCM format
+  view.setUint16(22, channels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitsPerSample, true);
+  writeAscii(36, 'data');
+  view.setUint32(40, pcmBytes.length, true);
+  out.set(pcmBytes, headerSize);
+
+  return out;
+}
+
+function decodeBase64ToUint8Array(base64: string): Uint8Array {
+  const nodeBuffer = (
+    globalThis as { Buffer?: { from: (data: string, enc: string) => Uint8Array } }
+  ).Buffer;
+  if (nodeBuffer) {
+    return new Uint8Array(nodeBuffer.from(base64, 'base64'));
+  }
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function synthesizeOpenAiCompatible(
+  cfg: TtsConfig,
+  text: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number
+): Promise<{ audioBuffer: Uint8Array; contentType: string } | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const body: Record<string, unknown> = {
+      model: cfg.model,
+      input: text,
+      response_format: 'mp3',
+      speed: 0.94,
+    };
+    if (cfg.voice) {
+      body.voice = cfg.voice;
+    }
+
+    const res = await fetchImpl(`${cfg.baseUrl}/audio/speech`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) return null;
+
+    const arrBuf = await res.arrayBuffer();
+    if (!arrBuf || arrBuf.byteLength === 0) return null;
+
+    const contentType = res.headers.get('content-type') || 'audio/mpeg';
+    return {
+      audioBuffer: new Uint8Array(arrBuf),
+      contentType,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function synthesizeGemini(
+  cfg: TtsConfig,
+  text: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number
+): Promise<{ audioBuffer: Uint8Array; contentType: string } | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const endpoint = `${cfg.baseUrl}/models/${encodeURIComponent(cfg.model)}:generateContent`;
+    const generationConfig: Record<string, unknown> = {
+      responseModalities: ['AUDIO'],
+    };
+    if (cfg.voice) {
+      generationConfig.speechConfig = {
+        voiceConfig: {
+          prebuiltVoiceConfig: {
+            voiceName: cfg.voice,
+          },
+        },
+      };
+    }
+
+    const res = await fetchImpl(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': cfg.apiKey,
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `Lee con voz serena, pausada, cálida y natural en español latinoamericano el siguiente texto sin añadir comentarios:\n\n${text}`,
+              },
+            ],
+          },
+        ],
+        generationConfig,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as {
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{
+            inlineData?: { mimeType?: string; data?: string };
+          }>;
+        };
+      }>;
+    };
+
+    const inlineData = json?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)
+      ?.inlineData;
+    if (!inlineData?.data) return null;
+
+    const rawBytes = decodeBase64ToUint8Array(inlineData.data);
+    const mime = (inlineData.mimeType || 'audio/mpeg').toLowerCase();
+
+    if (mime.includes('l16') || mime.includes('pcm')) {
+      const rateMatch = mime.match(/rate=(\d+)/i);
+      const sampleRate = rateMatch ? Number.parseInt(rateMatch[1], 10) : 24000;
+      return {
+        audioBuffer: wrapPcm16AsWav(rawBytes, Number.isFinite(sampleRate) ? sampleRate : 24000, 1),
+        contentType: 'audio/wav',
+      };
+    }
+
+    return {
+      audioBuffer: rawBytes,
+      contentType: inlineData.mimeType || 'audio/mpeg',
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Orquestador oficial de síntesis de voz neuronal en servidor.
+ * Nunca registra en logs el texto recibido.
+ */
+export async function executeTtsRequest(
+  body: unknown,
+  options: {
+    env: Record<string, string | undefined>;
+    fetchImpl?: typeof fetch;
+    timeoutMs?: number;
+  }
+): Promise<TtsAudioResult> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, available: false, status: 400, error: 'Solicitud inválida.' };
+  }
+
+  const reqObj = body as Record<string, unknown>;
+  const rawText = typeof reqObj.text === 'string' ? reqObj.text.trim() : '';
+
+  if (!rawText) {
+    return { ok: false, available: false, status: 400, error: 'Falta el texto para leer.' };
+  }
+
+  if (rawText.length > MAX_TTS_TEXT_LENGTH) {
+    return {
+      ok: false,
+      available: false,
+      status: 400,
+      error: `El texto excede el máximo de ${MAX_TTS_TEXT_LENGTH} caracteres.`,
+    };
+  }
+
+  const cfg = resolveTtsConfig(options.env);
+  if (!cfg) {
+    return {
+      ok: true,
+      available: false,
+      status: 200,
+      reason: 'tts_not_configured',
+    };
+  }
+
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? TTS_TIMEOUT_MS;
+
+  const audio =
+    cfg.provider === 'gemini'
+      ? await synthesizeGemini(cfg, rawText, fetchImpl, timeoutMs)
+      : await synthesizeOpenAiCompatible(cfg, rawText, fetchImpl, timeoutMs);
+
+  if (!audio) {
+    return {
+      ok: true,
+      available: false,
+      status: 200,
+      reason: 'tts_unavailable',
+    };
+  }
+
+  return {
+    ok: true,
+    available: true,
+    status: 200,
+    audioBuffer: audio.audioBuffer,
+    contentType: audio.contentType,
+  };
+}

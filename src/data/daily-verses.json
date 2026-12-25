@@ -1,0 +1,250 @@
+[
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 23,
+    "verse": "1",
+    "reference": "Salmo 23:1",
+    "text": "El Señor es mi pastor, nada me falta."
+  },
+  {
+    "bookId": "JHN",
+    "bookName": "Juan",
+    "chapter": 14,
+    "verse": "27",
+    "reference": "Juan 14:27",
+    "text": "»Les dejo la paz, les doy mi paz; pero no se la doy a ustedes como la da el mundo. No se angustien ni tengan miedo."
+  },
+  {
+    "bookId": "ISA",
+    "bookName": "Isaías",
+    "chapter": 41,
+    "verse": "10",
+    "reference": "Isaías 41:10",
+    "text": "No temas, pues yo estoy contigo, no te desanimes. Yo soy tu Dios, yo te fortaleceré, yo te ayudaré, yo te sostendré con mi triunfante mano diestra."
+  },
+  {
+    "bookId": "MAT",
+    "bookName": "Mateo",
+    "chapter": 11,
+    "verse": "28",
+    "reference": "Mateo 11:28",
+    "text": "Vengan a mí los que estén cansados y afligidos y yo los haré descansar."
+  },
+  {
+    "bookId": "PHP",
+    "bookName": "Filipenses",
+    "chapter": 4,
+    "verse": "6",
+    "reference": "Filipenses 4:6",
+    "text": "No se angustien por nada; más bien, oren; pídanle a Dios en toda ocasión y denle gracias."
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 46,
+    "verse": "1",
+    "reference": "Salmo 46:1",
+    "text": "Dios es nuestro amparo y nuestra fuerza, nuestra pronta ayuda en tiempos de tribulación."
+  },
+  {
+    "bookId": "JER",
+    "bookName": "Jeremías",
+    "chapter": 29,
+    "verse": "11",
+    "reference": "Jeremías 29:11",
+    "text": "Pues conozco los planes que para ustedes tengo, dice el Señor. Son planes de bien y no de mal, para darles un futuro y una esperanza."
+  },
+  {
+    "bookId": "ROM",
+    "bookName": "Romanos",
+    "chapter": 8,
+    "verse": "28",
+    "reference": "Romanos 8:28",
+    "text": "Además, sabemos que si amamos a Dios, él hace que todo lo que nos suceda sea para nuestro bien. Él nos ha llamado de acuerdo con su propósito."
+  },
+  {
+    "bookId": "PRO",
+    "bookName": "Proverbios",
+    "chapter": 3,
+    "verse": "5",
+    "reference": "Proverbios 3:5",
+    "text": "Confía en el Señor con todo tu corazón, y no confíes en tu propia inteligencia."
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 121,
+    "verse": "1",
+    "reference": "Salmo 121:1",
+    "text": "Hacia las montañas levanto la mirada; ¿de dónde vendrá mi ayuda?"
+  },
+  {
+    "bookId": "JOS",
+    "bookName": "Josué",
+    "chapter": 1,
+    "verse": "9",
+    "reference": "Josué 1:9",
+    "text": "Sí, esfuérzate y sé valiente, no temas ni desmayes, porque el Señor tu Dios estará contigo dondequiera que vayas»."
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 91,
+    "verse": "1",
+    "reference": "Salmo 91:1",
+    "text": "El que vive al abrigo del Altísimo, descansará bajo la sombra del Todopoderoso."
+  },
+  {
+    "bookId": "JHN",
+    "bookName": "Juan",
+    "chapter": 3,
+    "verse": "16",
+    "reference": "Juan 3:16",
+    "text": "»Dios amó tanto al mundo, que dio a su único Hijo, para que todo el que cree en él no se pierda, sino tenga vida eterna."
+  },
+  {
+    "bookId": "ISA",
+    "bookName": "Isaías",
+    "chapter": 40,
+    "verse": "31",
+    "reference": "Isaías 40:31",
+    "text": "Pero los que esperan en el Señor renovarán sus fuerzas: emprenderán vuelo como si tuvieran alas de águilas, correrán y no se cansarán, caminarán y no desfallecerán."
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 27,
+    "verse": "1",
+    "reference": "Salmo 27:1",
+    "text": "El Señor es mi luz y mi salvación; ¿a quién temeré? El Señor me protege del peligro, ¿quién podrá amedrentarme?"
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 16,
+    "verse": "11",
+    "reference": "Salmo 16:11",
+    "text": "Me has dejado saborear los gozos de la vida y los exquisitos placeres de tu presencia eterna."
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 118,
+    "verse": "24",
+    "reference": "Salmo 118:24",
+    "text": "Este es el día que ha hecho el Señor; regocijémonos y alegrémonos."
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 34,
+    "verse": "18",
+    "reference": "Salmo 34:18",
+    "text": "El Señor está cerca de los que tienen el corazón quebrantado; libra a los de espíritu abatido."
+  },
+  {
+    "bookId": "MAT",
+    "bookName": "Mateo",
+    "chapter": 6,
+    "verse": "34",
+    "reference": "Mateo 6:34",
+    "text": "No se preocupen por lo que sucederá mañana, pues mañana tendrán tiempo para hacerlo. Ya tienen suficiente con los problemas de hoy."
+  },
+  {
+    "bookId": "ROM",
+    "bookName": "Romanos",
+    "chapter": 15,
+    "verse": "13",
+    "reference": "Romanos 15:13",
+    "text": "Hermanos míos, mi deseo es que el Dios que les concedió esperanza los inunde siempre de felicidad y paz al creer en él. Y le pido a Dios que los haga rebosar de esperanza por el poder del Espíritu Santo."
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 55,
+    "verse": "22",
+    "reference": "Salmo 55:22",
+    "text": "Lleva tus cargas al Señor, él te sostendrá. No permitirá que el santo resbale o caiga."
+  },
+  {
+    "bookId": "ISA",
+    "bookName": "Isaías",
+    "chapter": 26,
+    "verse": "3",
+    "reference": "Isaías 26:3",
+    "text": "Él cuidará en perfecta paz a todos los que confían en él y cuyos pensamientos buscan a menudo al Señor."
+  },
+  {
+    "bookId": "1PE",
+    "bookName": "1 Pedro",
+    "chapter": 5,
+    "verse": "7",
+    "reference": "1 Pedro 5:7",
+    "text": "Dejen en las manos de Dios todas sus preocupaciones, porque él cuida de ustedes."
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 119,
+    "verse": "105",
+    "reference": "Salmo 119:105",
+    "text": "Tu palabra es una lámpara a mis pies, y una luz en mi sendero."
+  },
+  {
+    "bookId": "JHN",
+    "bookName": "Juan",
+    "chapter": 16,
+    "verse": "33",
+    "reference": "Juan 16:33",
+    "text": "Yo les he dicho estas cosas para que en mí encuentren paz. En este mundo van a sufrir, pero anímense, yo he vencido al mundo."
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 139,
+    "verse": "1",
+    "reference": "Salmo 139:1",
+    "text": "Señor, tú me has examinado el corazón y me conoces muy bien."
+  },
+  {
+    "bookId": "PHP",
+    "bookName": "Filipenses",
+    "chapter": 4,
+    "verse": "13",
+    "reference": "Filipenses 4:13",
+    "text": "Todo lo puedo en Cristo que me da fortaleza."
+  },
+  {
+    "bookId": "NUM",
+    "bookName": "Números",
+    "chapter": 6,
+    "verse": "24-26",
+    "reference": "Números 6:24-26",
+    "text": "“El Señor te bendiga y te guarde; que el rostro del Señor resplandezca sobre ti, que él te sea propicio, te muestre su favor y te dé su paz”."
+  },
+  {
+    "bookId": "PSA",
+    "bookName": "Salmos",
+    "chapter": 37,
+    "verse": "5",
+    "reference": "Salmo 37:5",
+    "text": "Encomienda al Señor todo cuanto haces, confía en que él te ayudará a realizarlo, y él lo hará."
+  },
+  {
+    "bookId": "HEB",
+    "bookName": "Hebreos",
+    "chapter": 13,
+    "verse": "8",
+    "reference": "Hebreos 13:8",
+    "text": "Jesucristo es el mismo ayer, hoy y por los siglos."
+  },
+  {
+    "bookId": "REV",
+    "bookName": "Apocalipsis",
+    "chapter": 21,
+    "verse": "4",
+    "reference": "Apocalipsis 21:4",
+    "text": "Él les enjugará las lágrimas y no habrá muerte ni llanto ni clamor ni dolor, porque estos pertenecen a un pasado que no existe más»."
+  }
+]

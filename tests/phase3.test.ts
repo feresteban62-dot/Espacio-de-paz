@@ -1,0 +1,629 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  BACKUP_TIMEOUT_MS,
+  executeReflectionRequest,
+  MAX_COMPLETION_TOKENS,
+  PRIMARY_TIMEOUT_MS,
+} from '../api/lib/reflectCore.ts';
+import {
+  executeTtsRequest,
+  MAX_TTS_TEXT_LENGTH,
+  wrapPcm16AsWav,
+} from '../api/lib/ttsCore.ts';
+import ttsHandler from '../api/tts.ts';
+import {
+  formatReferenceForSpeech,
+  isHighQualitySpanishVoice,
+  resolveAudioStrategy,
+  selectBestSpanishVoice,
+  splitTextIntoSpeechChunks,
+} from '../src/services/audio.ts';
+import {
+  findPopularVerseNote,
+  isLikelyCrisisMessage,
+  selectLocalFallback,
+} from '../src/services/fallbackService.ts';
+import { extractLiteralPassageFromBook } from '../src/services/referenceValidator.ts';
+import { CLIENT_TIMEOUT_MS } from '../src/services/reflectionService.ts';
+import {
+  buildWhatsAppChatText,
+  buildWhatsAppDeepLink,
+  fitSerifBlock,
+  sanitizePublicSharePayload,
+  TRUNCATION_SUFFIX,
+  type PublicSharePayload,
+} from '../src/services/whatsappShare.ts';
+import type { BibleBookData } from '../src/types/bible.ts';
+import { detectPlatformFromUA } from '../src/utils/platform.ts';
+import { parseQrSearchParams } from '../src/utils/qrLinks.ts';
+import { cleanIsolatedVerseText } from '../src/utils/verseFormat.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+test('8. Audio sereno: fragmenta textos largos, bloquea voces robóticas y admite solo voces naturales', () => {
+  const longChapter = [
+    'Salmo 23.',
+    'El Señor es mi pastor, nada me falta. En verdes praderas me hace descansar; me conduce junto a arroyos tranquilos y renueva mis fuerzas.',
+    'Aunque pase por el valle más oscuro, no temeré peligro alguno, porque tú estás a mi lado; tu vara de pastor me reconforta, me cuida en todo momento y prepara un banquete delante de todos los que me rodean con abundancia y misericordia cada día de mi vida.',
+  ];
+
+  const chunks = splitTextIntoSpeechChunks(longChapter, 110);
+  assert.ok(chunks.length >= 4);
+  for (const chunk of chunks) {
+    assert.ok(chunk.length > 0 && chunk.length <= 110);
+  }
+  const rejoined = chunks.join(' ');
+  assert.match(rejoined, /Salmo 23\./);
+  assert.match(rejoined, /misericordia cada día de mi vida\./);
+
+  // Bloqueo estricto de voces robóticas heredadas de Windows o sin indicador natural
+  const onlyRobotic = [
+    { name: 'Microsoft Helena - Spanish (Spain)', lang: 'es-ES' },
+    { name: 'Microsoft Sabina - Spanish (Mexico)', lang: 'es-MX' },
+    { name: 'Microsoft Pablo - Spanish (Spain)', lang: 'es-ES' },
+    { name: 'Microsoft Laura - Spanish (Spain)', lang: 'es-ES' },
+    { name: 'Generic Spanish Voice', lang: 'es-VE' },
+  ];
+  for (const v of onlyRobotic) {
+    assert.equal(isHighQualitySpanishVoice(v), false, `Debe bloquear voz robótica: ${v.name}`);
+  }
+  assert.equal(selectBestSpanishVoice(onlyRobotic), null);
+
+  // Admisión de voces naturales/neuronales y prioridad es-VE > es-US > es-MX > es-419 > es-ES
+  const bestVe = selectBestSpanishVoice([
+    ...onlyRobotic,
+    { name: 'Microsoft Elvira Online (Natural) - Spanish (Spain)', lang: 'es-ES' },
+    { name: 'Google US Español', lang: 'es-US' },
+    { name: 'Microsoft Paola Online (Natural) - Spanish (Venezuela)', lang: 'es-VE' },
+  ]);
+  assert.equal(bestVe?.lang, 'es-VE');
+
+  const bestUs = selectBestSpanishVoice([
+    { name: 'Microsoft Elvira Online (Natural)', lang: 'es-ES' },
+    { name: 'Google US Español', lang: 'es-US' },
+  ]);
+  assert.equal(bestUs?.name, 'Google US Español');
+});
+
+test('9. Detección de navegadores internos (TikTok, Instagram, Facebook), Android Chrome, iOS Safari y standalone', () => {
+  const tiktok = detectPlatformFromUA(
+    'Mozilla/5.0 (Linux; Android 13; SM-A145M) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/116.0.0.0 Mobile Safari/537.36 BytedanceWebview/d8a21c6 TikTok',
+    false
+  );
+  assert.equal(tiktok.inAppBrowser, 'tiktok');
+  assert.equal(tiktok.os, 'android');
+  assert.equal(tiktok.isAndroidChromium, false);
+
+  const instagram = detectPlatformFromUA(
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/21C62 Instagram 312.0.0.17.110',
+    false
+  );
+  assert.equal(instagram.inAppBrowser, 'instagram');
+  assert.equal(instagram.os, 'ios');
+  assert.equal(instagram.isIosSafari, false);
+
+  const facebook = detectPlatformFromUA(
+    'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 [FBAN/FB4A;FBAV/440.0.0.0]',
+    false
+  );
+  assert.equal(facebook.inAppBrowser, 'facebook');
+
+  const androidChrome = detectPlatformFromUA(
+    'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36',
+    false
+  );
+  assert.equal(androidChrome.inAppBrowser, null);
+  assert.equal(androidChrome.os, 'android');
+  assert.equal(androidChrome.isAndroidChromium, true);
+
+  const iosSafari = detectPlatformFromUA(
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+    false
+  );
+  assert.equal(iosSafari.inAppBrowser, null);
+  assert.equal(iosSafari.os, 'ios');
+  assert.equal(iosSafari.isIosSafari, true);
+
+  const installed = detectPlatformFromUA(
+    'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/121.0.0.0 Mobile Safari/537.36',
+    true
+  );
+  assert.equal(installed.isStandalone, true);
+});
+
+test('10. Privacidad WhatsApp: jamás incluye mensajes personales, notas privadas ni repreguntas; SW ignora /api/*', async () => {
+  const secretUserInput = 'SECRETO_PERSONAL_MI_DIRECCION_Y_PROBLEMA_PRIVADO';
+  const secretPrivateNote = 'NOTA_PRIVADA_DEL_DIARIO_NUNCA_COMPARTIR';
+
+  const taintedInput = {
+    reference: 'Salmo 23:1',
+    verseText: 'El Señor es mi pastor, nada me falta.',
+    whatsappSummary: 'Hoy puedes descansar confiando en que Dios te cuida.',
+    siteUrl: 'https://mi-espacio.vercel.app',
+    userMessage: secretUserInput,
+    privateNote: secretPrivateNote,
+    history: [{ user: secretUserInput, assistant: 'ok' }],
+  } as unknown as PublicSharePayload;
+
+  const cleanPayload = sanitizePublicSharePayload(taintedInput);
+  assert.deepEqual(Object.keys(cleanPayload).sort(), [
+    'reference',
+    'siteUrl',
+    'verseText',
+    'whatsappSummary',
+  ]);
+
+  const chatText = buildWhatsAppChatText(taintedInput);
+  const deepLink = buildWhatsAppDeepLink(taintedInput);
+
+  assert.match(chatText, /El Señor es mi pastor, nada me falta\./);
+  assert.match(chatText, /Salmo 23:1/);
+  assert.equal(chatText.includes(secretUserInput), false);
+  assert.equal(chatText.includes(secretPrivateNote), false);
+  assert.equal(deepLink.includes(encodeURIComponent(secretUserInput)), false);
+  assert.ok(deepLink.startsWith('https://wa.me/?text='));
+
+  const swSource = await fs.readFile(path.join(ROOT, 'public/sw.js'), 'utf8');
+  assert.match(swSource, /edp-shell-v6/);
+  assert.match(swSource, /\/fonts\/lora-latin-400-normal\.woff2/);
+  assert.match(swSource, /url\.pathname\.startsWith\(['"]\/api\/['"]\)\)\s*return;/);
+  assert.match(swSource, /url\.pathname\.startsWith\(['"]\/audio\/['"]\)/);
+});
+
+test('11. cleanIsolatedVerseText limpia » huérfanas y preserva comillas «…» balanceadas', () => {
+  const jhn316 =
+    '»Dios amó tanto al mundo, que dio a su único Hijo, para que todo el que cree en él no se pierda, sino tenga vida eterna.';
+  assert.equal(
+    cleanIsolatedVerseText(jhn316),
+    'Dios amó tanto al mundo, que dio a su único Hijo, para que todo el que cree en él no se pierda, sino tenga vida eterna.'
+  );
+
+  const jos19 =
+    'Sí, esfuérzate y sé valiente, no temas ni desmayes, porque el Señor tu Dios estará contigo dondequiera que vayas».';
+  assert.equal(
+    cleanIsolatedVerseText(jos19),
+    'Sí, esfuérzate y sé valiente, no temas ni desmayes, porque el Señor tu Dios estará contigo dondequiera que vayas.'
+  );
+
+  const balanced =
+    'Respondió: «Debe bastarte mi amor. Mi poder se manifiesta más cuando la gente es débil».';
+  assert.equal(cleanIsolatedVerseText(balanced), balanced);
+});
+
+test('12. formatReferenceForSpeech convierte citas bíblicas a lectura hablada natural', () => {
+  assert.equal(
+    formatReferenceForSpeech('1CO 13:4-7'),
+    'Primera de Corintios, capítulo 13, versículos 4 al 7'
+  );
+  assert.equal(
+    formatReferenceForSpeech('1 Corintios 13:4-7'),
+    'Primera de Corintios, capítulo 13, versículos 4 al 7'
+  );
+  assert.equal(formatReferenceForSpeech('PSA 23:1'), 'Salmo 23, versículo 1');
+  assert.equal(formatReferenceForSpeech('Salmos 23:1'), 'Salmo 23, versículo 1');
+  assert.equal(formatReferenceForSpeech('JHN 3:16'), 'Juan, capítulo 3, versículo 16');
+});
+
+test('13. Detección de frases indirectas de crisis en fallbackService.ts', () => {
+  const indirectPhrases = [
+    'Ya no le encuentro sentido a vivir así',
+    'Siento que soy una carga para mi familia',
+    'A veces quisiera no despertar mañana',
+    'De verdad ya no quiero seguir aquí',
+    'Me gustaría desaparecer y no molestar más',
+    'Ya no aguanto más vivir con este dolor',
+  ];
+
+  for (const phrase of indirectPhrases) {
+    assert.equal(isLikelyCrisisMessage(phrase), true);
+    const fb = selectLocalFallback(phrase);
+    assert.equal(fb.entry.intent, 'crisis');
+  }
+});
+
+test('14. fitSerifBlock evita desbordes o solapamiento con el pasaje más largo de spaonbv (1CH 12:24-37)', async () => {
+  const rawBook = await fs.readFile(path.join(ROOT, 'public/data/bible/books/1CH.json'), 'utf8');
+  const book = JSON.parse(rawBook) as BibleBookData;
+  const ch12 = book.chapters.find((c) => c.chapter === 12);
+  const longest = ch12?.verses.find((v) => v.v === '24-37');
+  assert.ok(longest && longest.t.length > 1000);
+
+  const approxMeasure = (txt: string, size: number) => txt.length * size * 0.55;
+  const maxWidth = 776;
+  const maxHeight = 420;
+  const fitted = fitSerifBlock(`“${longest.t}”`, maxWidth, maxHeight, 44, 20, approxMeasure);
+
+  assert.equal(fitted.truncated, true);
+  assert.ok(fitted.lines.length * fitted.lineHeight <= maxHeight);
+  assert.ok(fitted.lines.join(' ').includes(TRUNCATION_SUFFIX));
+});
+
+test('15. Parser de enlaces directos QR (/?p=PSA-23, /?v=biblia e inválidos)', () => {
+  assert.deepEqual(parseQrSearchParams('?p=PSA-23'), {
+    view: 'bible',
+    bookId: 'PSA',
+    chapter: 23,
+  });
+  assert.deepEqual(parseQrSearchParams('?p=1co-13'), {
+    view: 'bible',
+    bookId: '1CO',
+    chapter: 13,
+  });
+  assert.deepEqual(parseQrSearchParams('?v=biblia'), { view: 'bible' });
+
+  assert.equal(parseQrSearchParams('?p=LIBRO-999'), null);
+  assert.equal(parseQrSearchParams('?p=GEN-0'), null);
+  assert.equal(parseQrSearchParams('?p=invalido'), null);
+  assert.equal(parseQrSearchParams(''), null);
+});
+
+test('16. Timeouts alineados (primary + backup < cliente), max_tokens=1400 y vercel.json (reflect + tts + /audio/)', async () => {
+  assert.equal(PRIMARY_TIMEOUT_MS, 8_000);
+  assert.equal(BACKUP_TIMEOUT_MS, 10_000);
+  assert.equal(CLIENT_TIMEOUT_MS, 24_000);
+  assert.ok(PRIMARY_TIMEOUT_MS + BACKUP_TIMEOUT_MS < CLIENT_TIMEOUT_MS);
+  assert.equal(MAX_COMPLETION_TOKENS, 1400);
+
+  let sentBody: Record<string, unknown> = {};
+  const mockFetch: typeof fetch = async (_url, init) => {
+    sentBody = JSON.parse(String(init?.body ?? '{}'));
+    return new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                intent: 'consuelo',
+                greeting: 'Hola.',
+                references: [{ bookId: 'PSA', chapter: 23, verseStart: 1, verseEnd: 1 }],
+                reflection: 'Reflexión de prueba.',
+                practicalStep: '',
+                outline: { title: '', hook: '', points: [], closing: '' },
+                optionalPrayer: '',
+                whatsappSummary: 'Paz hoy.',
+              }),
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const res = await executeReflectionRequest(
+    { message: 'Necesito paz.' },
+    {
+      env: {
+        PRIMARY_API_BASE_URL: 'https://api.groq.com/openai/v1',
+        PRIMARY_API_KEY: 'key',
+        PRIMARY_MODEL: 'model',
+      },
+      fetchImpl: mockFetch,
+    }
+  );
+  assert.equal(res.ok, true);
+  assert.equal(sentBody.max_tokens, 1400);
+
+  const vercelCfg = JSON.parse(await fs.readFile(path.join(ROOT, 'vercel.json'), 'utf8'));
+  assert.ok(vercelCfg?.functions?.['api/reflect.ts']?.maxDuration >= 20);
+  assert.equal(vercelCfg?.functions?.['api/tts.ts']?.maxDuration, 20);
+  assert.match(vercelCfg?.rewrites?.[0]?.source ?? '', /audio\//);
+  assert.match(vercelCfg?.rewrites?.[0]?.source ?? '', /fonts\//);
+});
+
+test('17. Prioridad de audio híbrido: personalizada -> cloud TTS; fallback -> MP3; voz natural -> none', () => {
+  // Reflexión personalizada prioriza Cloud TTS sobre MP3 estático
+  assert.equal(
+    resolveAudioStrategy({
+      kind: 'personalized_reflection',
+      cloudTtsAvailable: true,
+      hasStaticMp3: true,
+      hasNaturalBrowserVoice: true,
+    }),
+    'cloud_tts'
+  );
+  // Si no hay nube, personalizada pasa a voz natural (nunca a un MP3 repetido)
+  assert.equal(
+    resolveAudioStrategy({
+      kind: 'personalized_reflection',
+      cloudTtsAvailable: false,
+      hasStaticMp3: true,
+      hasNaturalBrowserVoice: true,
+    }),
+    'browser_natural'
+  );
+  // Si tampoco hay voz natural, oculta botón ('none')
+  assert.equal(
+    resolveAudioStrategy({
+      kind: 'personalized_reflection',
+      cloudTtsAvailable: false,
+      hasStaticMp3: true,
+      hasNaturalBrowserVoice: false,
+    }),
+    'none'
+  );
+
+  // Reflexión de respaldo prioriza MP3 estático antes que nube o navegador
+  assert.equal(
+    resolveAudioStrategy({
+      kind: 'fallback_reflection',
+      cloudTtsAvailable: true,
+      hasStaticMp3: true,
+      hasNaturalBrowserVoice: true,
+    }),
+    'static_mp3'
+  );
+  assert.equal(
+    resolveAudioStrategy({
+      kind: 'fallback_reflection',
+      cloudTtsAvailable: true,
+      hasStaticMp3: false,
+      hasNaturalBrowserVoice: true,
+    }),
+    'cloud_tts'
+  );
+  assert.equal(
+    resolveAudioStrategy({
+      kind: 'fallback_reflection',
+      cloudTtsAvailable: false,
+      hasStaticMp3: false,
+      hasNaturalBrowserVoice: true,
+    }),
+    'browser_natural'
+  );
+  assert.equal(
+    resolveAudioStrategy({
+      kind: 'fallback_reflection',
+      cloudTtsAvailable: false,
+      hasStaticMp3: false,
+      hasNaturalBrowserVoice: false,
+    }),
+    'none'
+  );
+
+  // Capítulo bíblico: solo voz natural o none
+  assert.equal(
+    resolveAudioStrategy({
+      kind: 'bible_chapter',
+      cloudTtsAvailable: true,
+      hasStaticMp3: false,
+      hasNaturalBrowserVoice: false,
+    }),
+    'none'
+  );
+});
+
+test('18. Seguridad y contrato de api/tts.ts y api/lib/ttsCore.ts (métodos, límite 1600, sin claves, cero logs)', async () => {
+  const createMockRes = () => {
+    let statusCode = 200;
+    let jsonBody: unknown = null;
+    const headers: Record<string, string> = {};
+    const res = {
+      status(code: number) {
+        statusCode = code;
+        return res;
+      },
+      json(payload: unknown) {
+        jsonBody = payload;
+      },
+      setHeader(k: string, v: string) {
+        headers[k.toLowerCase()] = v;
+      },
+      get result() {
+        return { statusCode, jsonBody, headers };
+      },
+    };
+    return res;
+  };
+
+  // Rechaza DELETE con 405
+  const resDelete = createMockRes();
+  await ttsHandler({ method: 'DELETE' }, resDelete);
+  assert.equal(resDelete.result.statusCode, 405);
+
+  // Rechaza GET sin ?status=1 con 405
+  const resGetPlain = createMockRes();
+  await ttsHandler({ method: 'GET', url: '/api/tts' }, resGetPlain);
+  assert.equal(resGetPlain.result.statusCode, 405);
+
+  // Permite GET ?status=1 devolviendo available: false limpio sin claves
+  const resStatus = createMockRes();
+  await ttsHandler({ method: 'GET', url: '/api/tts?status=1', query: { status: '1' } }, resStatus);
+  assert.equal(resStatus.result.statusCode, 200);
+  assert.deepEqual(resStatus.result.jsonBody, { ok: true, available: false });
+
+  // Rechaza texto > 1600 caracteres con 400
+  const tooLong = await executeTtsRequest(
+    { text: 'x'.repeat(MAX_TTS_TEXT_LENGTH + 1) },
+    { env: {} }
+  );
+  assert.equal(tooLong.ok, false);
+  assert.equal(tooLong.status, 400);
+
+  // Sin claves configuradas -> 200 { ok: true, available: false }
+  const unconfigured = await executeTtsRequest({ text: 'Texto corto de prueba.' }, { env: {} });
+  assert.equal(unconfigured.ok, true);
+  assert.equal(unconfigured.available, false);
+  assert.equal(unconfigured.status, 200);
+
+  // Proveedor openai_compatible simulado devuelve audio/mpeg
+  const fakeMp3 = new Uint8Array([0x49, 0x44, 0x33, 0x03]);
+  const openAiRes = await executeTtsRequest(
+    { text: 'Paz para hoy.' },
+    {
+      env: {
+        TTS_PROVIDER: 'openai_compatible',
+        TTS_API_BASE_URL: 'https://api.openai.com/v1',
+        TTS_API_KEY: 'key',
+        TTS_MODEL: 'tts-1',
+        TTS_VOICE: 'nova',
+      },
+      fetchImpl: async () =>
+        new Response(fakeMp3, { status: 200, headers: { 'Content-Type': 'audio/mpeg' } }),
+    }
+  );
+  assert.equal(openAiRes.ok, true);
+  assert.equal(openAiRes.available, true);
+  assert.equal(openAiRes.contentType, 'audio/mpeg');
+  assert.equal(openAiRes.audioBuffer?.byteLength, 4);
+
+  // Envoltorio PCM -> WAV produce cabecera RIFF/WAVE válida
+  const wav = wrapPcm16AsWav(new Uint8Array([0, 0, 1, 0]), 24000, 1);
+  assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF');
+  assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE');
+
+  // Cero console.log/warn/error en api/tts.ts y api/lib/ttsCore.ts
+  const ttsFile = await fs.readFile(path.join(ROOT, 'api/tts.ts'), 'utf8');
+  const ttsCoreFile = await fs.readFile(path.join(ROOT, 'api/lib/ttsCore.ts'), 'utf8');
+  assert.equal(/console\.(log|warn|error|info|debug)/.test(ttsFile + ttsCoreFile), false);
+});
+
+test('19. Las 21 entradas de fallback-reflections.json tienen IDs únicos y CERO clichés prohibidos', async () => {
+  const forbiddenCliches = [
+    'corazón pesado',
+    'corazon pesado',
+    'esconder lo que duele',
+    'abatimiento',
+    'espíritu atribulado',
+    'espiritu atribulado',
+    'la escritura nunca desprecia',
+    'recibes ternura',
+    'tormenta interior',
+    'faro de esperanza',
+    'paso sencillo para hoy',
+    'oración breve opcional',
+    'oracion breve opcional',
+  ];
+
+  const raw = await fs.readFile(path.join(ROOT, 'src/data/fallback-reflections.json'), 'utf8');
+  const entries = JSON.parse(raw) as Array<Record<string, unknown>>;
+  assert.equal(entries.length, 21);
+
+  const ids = new Set<string>();
+  for (const entry of entries) {
+    assert.equal(typeof entry.id, 'string');
+    ids.add(String(entry.id));
+
+    const combined = JSON.stringify({
+      greeting: entry.greeting,
+      reflection: entry.reflection,
+      practicalStep: entry.practicalStep,
+      optionalPrayer: entry.optionalPrayer,
+      whatsappSummary: entry.whatsappSummary,
+      outline: entry.outline,
+    }).toLowerCase();
+
+    for (const cliche of forbiddenCliches) {
+      assert.equal(
+        combined.includes(cliche),
+        false,
+        `Se encontró el cliché prohibido "${cliche}" en la reflexión "${entry.id}"`
+      );
+    }
+  }
+  assert.equal(ids.size, 21, 'Todos los IDs deben ser únicos');
+});
+
+test('20. PSA 22:1, PSA 23:1 y todos los versículos de daily-verses.json tienen nota real en popular-verses-notes.json (0 clichés y citas verificadas)', async () => {
+  const forbiddenCliches = [
+    'corazón pesado',
+    'corazon pesado',
+    'esconder lo que duele',
+    'abatimiento',
+    'espíritu atribulado',
+    'espiritu atribulado',
+    'la escritura nunca desprecia',
+    'recibes ternura',
+    'tormenta interior',
+    'faro de esperanza',
+    'paso sencillo para hoy',
+    'oración breve opcional',
+    'oracion breve opcional',
+  ];
+
+  const dailyRaw = await fs.readFile(path.join(ROOT, 'src/data/daily-verses.json'), 'utf8');
+  const dailyVerses = JSON.parse(dailyRaw) as Array<{
+    bookId: string;
+    chapter: number;
+    verse: string;
+    reference: string;
+    text: string;
+  }>;
+
+  assert.ok(dailyVerses.length >= 30);
+
+  // Confirmar PSA 22:1 y PSA 23:1 explícitamente
+  const psa22 = findPopularVerseNote('PSA', 22, '1');
+  assert.ok(psa22, 'PSA 22:1 debe tener nota real en popular-verses-notes.json');
+  assert.ok(psa22.reflection.trim().length > 40);
+  const psa23 = findPopularVerseNote('PSA', 23, '1');
+  assert.ok(psa23, 'PSA 23:1 debe tener nota real en popular-verses-notes.json');
+
+  const bookCache = new Map<string, BibleBookData>();
+  for (const dv of dailyVerses) {
+    const note = findPopularVerseNote(dv.bookId, dv.chapter, dv.verse);
+    assert.ok(note, `Falta nota curada en popular-verses-notes.json para ${dv.reference}`);
+    assert.ok(note.greeting.trim().length > 5);
+    assert.ok(note.reflection.trim().length > 40);
+    assert.ok(note.practicalStep.trim().length > 10);
+    assert.ok(note.optionalPrayer.trim().length > 10);
+    assert.ok(note.whatsappSummary.trim().length > 10);
+
+    // Verificar que la cita existe literalmente en spaonbv
+    let book = bookCache.get(dv.bookId);
+    if (!book) {
+      book = JSON.parse(
+        await fs.readFile(path.join(ROOT, 'public/data/bible/books', `${dv.bookId}.json`), 'utf8')
+      ) as BibleBookData;
+      bookCache.set(dv.bookId, book);
+    }
+    const startNum = Number.parseInt(dv.verse.split('-')[0], 10);
+    const passage = extractLiteralPassageFromBook(book, dv.chapter, startNum, startNum);
+    assert.ok(passage && passage.text.trim().length > 0, `Cita inválida en spaonbv: ${dv.reference}`);
+
+    // Verificar 0 clichés prohibidos
+    const blob = `${note.greeting} ${note.reflection} ${note.practicalStep} ${note.optionalPrayer} ${note.whatsappSummary}`.toLowerCase();
+    for (const cliche of forbiddenCliches) {
+      assert.equal(blob.includes(cliche), false, `Cliché "${cliche}" encontrado en ${dv.reference}`);
+    }
+  }
+});
+
+test('21. Versículo raro sin nota offline devuelve invitación serena del capítulo completo (sin avisos de conexión ni versículos anteriores)', () => {
+  const rare = selectLocalFallback('Entender 1 Crónicas 1:1', {
+    bookId: '1CH',
+    bookName: '1 Crónicas',
+    chapter: 1,
+    verse: '1',
+    reference: '1 Crónicas 1:1',
+    text: 'Adán, Set, Enós,',
+  });
+
+  assert.equal(rare.entry.intent, 'estudio');
+  assert.equal(rare.entry.practicalStep, '');
+  assert.equal(rare.entry.optionalPrayer, '');
+  assert.match(rare.entry.reflection, /cap[ií]tulo completo/i);
+  for (const forbidden of [
+    'sin conexión',
+    'sin conexion',
+    'cuando tengas conexión',
+    'cuando tengas conexion',
+    'en unos minutos',
+    'vuelve a intentarlo',
+    'versículos anteriores',
+    'versiculos anteriores',
+  ]) {
+    assert.equal(
+      rare.entry.reflection.toLowerCase().includes(forbidden),
+      false,
+      `No debe mencionar "${forbidden}" en versículo sin nota`
+    );
+  }
+});

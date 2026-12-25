@@ -1,0 +1,16 @@
+# Dependencias y compilación
+node_modules/
+dist/
+*.local
+*.log
+
+# Variables de entorno y credenciales (nunca subir secretos)
+.env
+.env.*
+!.env.example
+
+# Archivos temporales de descarga de la Biblia (se conserva el JSON auditado en public/data/bible/)
+scripts/.cache/
+.vercel/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,605 @@
+{
+  "translationId": "spaonbv",
+  "translationName": "Biblica® Open Nueva Biblia Viva 2008",
+  "license": "CC BY-SA 4.0",
+  "copyright": "© 2006, 2008 Biblica, Inc.",
+  "totalBooks": 66,
+  "totalChapters": 1189,
+  "totalVerses": 29102,
+  "books": [
+    {
+      "order": 1,
+      "id": "GEN",
+      "name": "Génesis",
+      "shortName": "Gén",
+      "testament": "AT",
+      "chapters": 50,
+      "verses": 1383
+    },
+    {
+      "order": 2,
+      "id": "EXO",
+      "name": "Éxodo",
+      "shortName": "Éxo",
+      "testament": "AT",
+      "chapters": 40,
+      "verses": 1113
+    },
+    {
+      "order": 3,
+      "id": "LEV",
+      "name": "Levítico",
+      "shortName": "Lev",
+      "testament": "AT",
+      "chapters": 27,
+      "verses": 780
+    },
+    {
+      "order": 4,
+      "id": "NUM",
+      "name": "Números",
+      "shortName": "Núm",
+      "testament": "AT",
+      "chapters": 36,
+      "verses": 986
+    },
+    {
+      "order": 5,
+      "id": "DEU",
+      "name": "Deuteronomio",
+      "shortName": "Deut",
+      "testament": "AT",
+      "chapters": 34,
+      "verses": 900
+    },
+    {
+      "order": 6,
+      "id": "JOS",
+      "name": "Josué",
+      "shortName": "Jos",
+      "testament": "AT",
+      "chapters": 24,
+      "verses": 514
+    },
+    {
+      "order": 7,
+      "id": "JDG",
+      "name": "Jueces",
+      "shortName": "Jue",
+      "testament": "AT",
+      "chapters": 21,
+      "verses": 573
+    },
+    {
+      "order": 8,
+      "id": "RUT",
+      "name": "Rut",
+      "shortName": "Rut",
+      "testament": "AT",
+      "chapters": 4,
+      "verses": 83
+    },
+    {
+      "order": 9,
+      "id": "1SA",
+      "name": "1 Samuel",
+      "shortName": "1 Sam",
+      "testament": "AT",
+      "chapters": 31,
+      "verses": 781
+    },
+    {
+      "order": 10,
+      "id": "2SA",
+      "name": "2 Samuel",
+      "shortName": "2 Sam",
+      "testament": "AT",
+      "chapters": 24,
+      "verses": 630
+    },
+    {
+      "order": 11,
+      "id": "1KI",
+      "name": "1 Reyes",
+      "shortName": "1 Rey",
+      "testament": "AT",
+      "chapters": 22,
+      "verses": 729
+    },
+    {
+      "order": 12,
+      "id": "2KI",
+      "name": "2 Reyes",
+      "shortName": "2 Rey",
+      "testament": "AT",
+      "chapters": 25,
+      "verses": 674
+    },
+    {
+      "order": 13,
+      "id": "1CH",
+      "name": "1 Crónicas",
+      "shortName": "1 Cró",
+      "testament": "AT",
+      "chapters": 29,
+      "verses": 715
+    },
+    {
+      "order": 14,
+      "id": "2CH",
+      "name": "2 Crónicas",
+      "shortName": "2 Cró",
+      "testament": "AT",
+      "chapters": 36,
+      "verses": 756
+    },
+    {
+      "order": 15,
+      "id": "EZR",
+      "name": "Esdras",
+      "shortName": "Esd",
+      "testament": "AT",
+      "chapters": 10,
+      "verses": 194
+    },
+    {
+      "order": 16,
+      "id": "NEH",
+      "name": "Nehemías",
+      "shortName": "Neh",
+      "testament": "AT",
+      "chapters": 13,
+      "verses": 282
+    },
+    {
+      "order": 17,
+      "id": "EST",
+      "name": "Ester",
+      "shortName": "Est",
+      "testament": "AT",
+      "chapters": 10,
+      "verses": 151
+    },
+    {
+      "order": 18,
+      "id": "JOB",
+      "name": "Job",
+      "shortName": "Job",
+      "testament": "AT",
+      "chapters": 42,
+      "verses": 972
+    },
+    {
+      "order": 19,
+      "id": "PSA",
+      "name": "Salmos",
+      "shortName": "Sal",
+      "testament": "AT",
+      "chapters": 150,
+      "verses": 2460
+    },
+    {
+      "order": 20,
+      "id": "PRO",
+      "name": "Proverbios",
+      "shortName": "Prov",
+      "testament": "AT",
+      "chapters": 31,
+      "verses": 915
+    },
+    {
+      "order": 21,
+      "id": "ECC",
+      "name": "Eclesiastés",
+      "shortName": "Ecl",
+      "testament": "AT",
+      "chapters": 12,
+      "verses": 184
+    },
+    {
+      "order": 22,
+      "id": "SNG",
+      "name": "Cantares",
+      "shortName": "Cant",
+      "testament": "AT",
+      "chapters": 8,
+      "verses": 117
+    },
+    {
+      "order": 23,
+      "id": "ISA",
+      "name": "Isaías",
+      "shortName": "Isa",
+      "testament": "AT",
+      "chapters": 66,
+      "verses": 1248
+    },
+    {
+      "order": 24,
+      "id": "JER",
+      "name": "Jeremías",
+      "shortName": "Jer",
+      "testament": "AT",
+      "chapters": 52,
+      "verses": 1305
+    },
+    {
+      "order": 25,
+      "id": "LAM",
+      "name": "Lamentaciones",
+      "shortName": "Lam",
+      "testament": "AT",
+      "chapters": 5,
+      "verses": 154
+    },
+    {
+      "order": 26,
+      "id": "EZK",
+      "name": "Ezequiel",
+      "shortName": "Eze",
+      "testament": "AT",
+      "chapters": 48,
+      "verses": 1224
+    },
+    {
+      "order": 27,
+      "id": "DAN",
+      "name": "Daniel",
+      "shortName": "Dan",
+      "testament": "AT",
+      "chapters": 12,
+      "verses": 357
+    },
+    {
+      "order": 28,
+      "id": "HOS",
+      "name": "Oseas",
+      "shortName": "Ose",
+      "testament": "AT",
+      "chapters": 14,
+      "verses": 195
+    },
+    {
+      "order": 29,
+      "id": "JOL",
+      "name": "Joel",
+      "shortName": "Joel",
+      "testament": "AT",
+      "chapters": 3,
+      "verses": 73
+    },
+    {
+      "order": 30,
+      "id": "AMO",
+      "name": "Amós",
+      "shortName": "Amós",
+      "testament": "AT",
+      "chapters": 9,
+      "verses": 146
+    },
+    {
+      "order": 31,
+      "id": "OBA",
+      "name": "Abdías",
+      "shortName": "Abd",
+      "testament": "AT",
+      "chapters": 1,
+      "verses": 21
+    },
+    {
+      "order": 32,
+      "id": "JON",
+      "name": "Jonás",
+      "shortName": "Jon",
+      "testament": "AT",
+      "chapters": 4,
+      "verses": 46
+    },
+    {
+      "order": 33,
+      "id": "MIC",
+      "name": "Miqueas",
+      "shortName": "Miq",
+      "testament": "AT",
+      "chapters": 7,
+      "verses": 105
+    },
+    {
+      "order": 34,
+      "id": "NAM",
+      "name": "Nahúm",
+      "shortName": "Nah",
+      "testament": "AT",
+      "chapters": 3,
+      "verses": 47
+    },
+    {
+      "order": 35,
+      "id": "HAB",
+      "name": "Habacuc",
+      "shortName": "Hab",
+      "testament": "AT",
+      "chapters": 3,
+      "verses": 56
+    },
+    {
+      "order": 36,
+      "id": "ZEP",
+      "name": "Sofonías",
+      "shortName": "Sof",
+      "testament": "AT",
+      "chapters": 3,
+      "verses": 53
+    },
+    {
+      "order": 37,
+      "id": "HAG",
+      "name": "Hageo",
+      "shortName": "Hag",
+      "testament": "AT",
+      "chapters": 2,
+      "verses": 37
+    },
+    {
+      "order": 38,
+      "id": "ZEC",
+      "name": "Zacarías",
+      "shortName": "Zac",
+      "testament": "AT",
+      "chapters": 14,
+      "verses": 209
+    },
+    {
+      "order": 39,
+      "id": "MAL",
+      "name": "Malaquías",
+      "shortName": "Mal",
+      "testament": "AT",
+      "chapters": 4,
+      "verses": 54
+    },
+    {
+      "order": 40,
+      "id": "MAT",
+      "name": "Mateo",
+      "shortName": "Mat",
+      "testament": "NT",
+      "chapters": 28,
+      "verses": 1054
+    },
+    {
+      "order": 41,
+      "id": "MRK",
+      "name": "Marcos",
+      "shortName": "Mar",
+      "testament": "NT",
+      "chapters": 16,
+      "verses": 669
+    },
+    {
+      "order": 42,
+      "id": "LUK",
+      "name": "Lucas",
+      "shortName": "Luc",
+      "testament": "NT",
+      "chapters": 24,
+      "verses": 1150
+    },
+    {
+      "order": 43,
+      "id": "JHN",
+      "name": "Juan",
+      "shortName": "Juan",
+      "testament": "NT",
+      "chapters": 21,
+      "verses": 876
+    },
+    {
+      "order": 44,
+      "id": "ACT",
+      "name": "Hechos",
+      "shortName": "Hch",
+      "testament": "NT",
+      "chapters": 28,
+      "verses": 990
+    },
+    {
+      "order": 45,
+      "id": "ROM",
+      "name": "Romanos",
+      "shortName": "Rom",
+      "testament": "NT",
+      "chapters": 16,
+      "verses": 427
+    },
+    {
+      "order": 46,
+      "id": "1CO",
+      "name": "1 Corintios",
+      "shortName": "1 Cor",
+      "testament": "NT",
+      "chapters": 16,
+      "verses": 436
+    },
+    {
+      "order": 47,
+      "id": "2CO",
+      "name": "2 Corintios",
+      "shortName": "2 Cor",
+      "testament": "NT",
+      "chapters": 13,
+      "verses": 256
+    },
+    {
+      "order": 48,
+      "id": "GAL",
+      "name": "Gálatas",
+      "shortName": "Gál",
+      "testament": "NT",
+      "chapters": 6,
+      "verses": 146
+    },
+    {
+      "order": 49,
+      "id": "EPH",
+      "name": "Efesios",
+      "shortName": "Efe",
+      "testament": "NT",
+      "chapters": 6,
+      "verses": 151
+    },
+    {
+      "order": 50,
+      "id": "PHP",
+      "name": "Filipenses",
+      "shortName": "Fil",
+      "testament": "NT",
+      "chapters": 4,
+      "verses": 104
+    },
+    {
+      "order": 51,
+      "id": "COL",
+      "name": "Colosenses",
+      "shortName": "Col",
+      "testament": "NT",
+      "chapters": 4,
+      "verses": 95
+    },
+    {
+      "order": 52,
+      "id": "1TH",
+      "name": "1 Tesalonicenses",
+      "shortName": "1 Tes",
+      "testament": "NT",
+      "chapters": 5,
+      "verses": 89
+    },
+    {
+      "order": 53,
+      "id": "2TH",
+      "name": "2 Tesalonicenses",
+      "shortName": "2 Tes",
+      "testament": "NT",
+      "chapters": 3,
+      "verses": 47
+    },
+    {
+      "order": 54,
+      "id": "1TI",
+      "name": "1 Timoteo",
+      "shortName": "1 Tim",
+      "testament": "NT",
+      "chapters": 6,
+      "verses": 113
+    },
+    {
+      "order": 55,
+      "id": "2TI",
+      "name": "2 Timoteo",
+      "shortName": "2 Tim",
+      "testament": "NT",
+      "chapters": 4,
+      "verses": 83
+    },
+    {
+      "order": 56,
+      "id": "TIT",
+      "name": "Tito",
+      "shortName": "Tito",
+      "testament": "NT",
+      "chapters": 3,
+      "verses": 46
+    },
+    {
+      "order": 57,
+      "id": "PHM",
+      "name": "Filemón",
+      "shortName": "Flm",
+      "testament": "NT",
+      "chapters": 1,
+      "verses": 25
+    },
+    {
+      "order": 58,
+      "id": "HEB",
+      "name": "Hebreos",
+      "shortName": "Heb",
+      "testament": "NT",
+      "chapters": 13,
+      "verses": 301
+    },
+    {
+      "order": 59,
+      "id": "JAS",
+      "name": "Santiago",
+      "shortName": "Sant",
+      "testament": "NT",
+      "chapters": 5,
+      "verses": 108
+    },
+    {
+      "order": 60,
+      "id": "1PE",
+      "name": "1 Pedro",
+      "shortName": "1 Ped",
+      "testament": "NT",
+      "chapters": 5,
+      "verses": 105
+    },
+    {
+      "order": 61,
+      "id": "2PE",
+      "name": "2 Pedro",
+      "shortName": "2 Ped",
+      "testament": "NT",
+      "chapters": 3,
+      "verses": 56
+    },
+    {
+      "order": 62,
+      "id": "1JN",
+      "name": "1 Juan",
+      "shortName": "1 Jn",
+      "testament": "NT",
+      "chapters": 5,
+      "verses": 104
+    },
+    {
+      "order": 63,
+      "id": "2JN",
+      "name": "2 Juan",
+      "shortName": "2 Jn",
+      "testament": "NT",
+      "chapters": 1,
+      "verses": 13
+    },
+    {
+      "order": 64,
+      "id": "3JN",
+      "name": "3 Juan",
+      "shortName": "3 Jn",
+      "testament": "NT",
+      "chapters": 1,
+      "verses": 15
+    },
+    {
+      "order": 65,
+      "id": "JUD",
+      "name": "Judas",
+      "shortName": "Jud",
+      "testament": "NT",
+      "chapters": 1,
+      "verses": 24
+    },
+    {
+      "order": 66,
+      "id": "REV",
+      "name": "Apocalipsis",
+      "shortName": "Apoc",
+      "testament": "NT",
+      "chapters": 22,
+      "verses": 397
+    }
+  ]
+}
