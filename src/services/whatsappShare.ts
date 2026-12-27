@@ -13,6 +13,7 @@ export interface PublicSharePayload {
   verseText: string;
   whatsappSummary?: string;
   shortReflection?: string;
+  tone?: string;
   intent?: string;
   fallbackId?: string;
   siteUrl?: string;
@@ -108,11 +109,15 @@ export function sanitizePublicSharePayload(raw: PublicSharePayload): {
 
 export function resolveShareTone(raw: PublicSharePayload): WordToneProfile {
   const safe = sanitizePublicSharePayload(raw);
+  const publicReflectionContext =
+    typeof raw.shortReflection === 'string' ? stripDebugArtifacts(raw.shortReflection) : undefined;
   return detectWordTone({
+    tone: typeof raw.tone === 'string' ? raw.tone : undefined,
     intent: typeof raw.intent === 'string' ? raw.intent : undefined,
     fallbackId: typeof raw.fallbackId === 'string' ? raw.fallbackId : undefined,
     reference: safe.reference,
     verseText: safe.verseText,
+    reflection: publicReflectionContext,
     whatsappSummary: safe.whatsappSummary,
   });
 }

@@ -199,16 +199,20 @@ export function ReflectionView({
 
   function handleShareWhatsApp(result: VerifiedReflection) {
     const firstVerse = result.verifiedVerses[0];
-    const fallbackShortReflection = result.reflection
+    const publicReflectionExcerpt = result.reflection
       .split(/\n+/)
       .map((p) => p.trim())
-      .filter(Boolean)[0] ?? '';
+      .filter(Boolean)
+      .slice(0, 2)
+      .join(' ')
+      .slice(0, 420);
 
     onOpenWhatsAppShare({
       reference: firstVerse?.reference ?? '',
       verseText: firstVerse?.text ?? '',
       whatsappSummary: result.whatsappSummary,
-      shortReflection: result.whatsappSummary ? undefined : fallbackShortReflection,
+      shortReflection: publicReflectionExcerpt,
+      tone: result.tone,
       intent: result.intent,
       fallbackId: result.fallbackId,
     });

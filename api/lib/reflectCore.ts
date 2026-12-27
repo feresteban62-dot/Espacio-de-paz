@@ -17,6 +17,17 @@ export const VALID_INTENTS = [
 
 export type ReflectionIntent = (typeof VALID_INTENTS)[number];
 
+export const VALID_TONES = [
+  'paz',
+  'fuerza',
+  'gratitud',
+  'amor',
+  'guia',
+  'general',
+] as const;
+
+export type ReflectionTone = (typeof VALID_TONES)[number];
+
 export interface RawReference {
   bookId: string;
   chapter: number;
@@ -38,6 +49,7 @@ export interface ReflectionOutline {
 
 export interface ReflectionPayload {
   intent: ReflectionIntent;
+  tone?: ReflectionTone;
   greeting: string;
   references: RawReference[];
   reflection: string;
@@ -173,6 +185,19 @@ export function parseAndSanitizeReflectionJson(rawText: string): ReflectionPaylo
   }
   const intent = rawIntent as ReflectionIntent;
 
+  // Campo opcional "tone" acotado estrictamente a los 6 perfiles (si no viene o es inválido, se omite)
+  let tone: ReflectionTone | undefined;
+  if (typeof obj.tone === 'string') {
+    const cleanTone = obj.tone
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    if (VALID_TONES.includes(cleanTone as ReflectionTone)) {
+      tone = cleanTone as ReflectionTone;
+    }
+  }
+
   const greeting = typeof obj.greeting === 'string' ? obj.greeting.trim() : '';
   const reflection = typeof obj.reflection === 'string' ? obj.reflection.trim() : '';
 
@@ -246,6 +271,7 @@ export function parseAndSanitizeReflectionJson(rawText: string): ReflectionPaylo
 
   return {
     intent,
+    ...(tone ? { tone } : {}),
     greeting,
     references,
     reflection,

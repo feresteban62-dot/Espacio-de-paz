@@ -1,4 +1,5 @@
 import type { CitationInput, VerifiedVerseQuote } from '../services/referenceValidator';
+import type { WordToneId } from '../utils/wordTone';
 
 export type ReflectionIntent =
   | 'consuelo'
@@ -24,6 +25,7 @@ export interface ReflectionOutline {
 
 export interface ReflectionData {
   intent: ReflectionIntent;
+  tone?: WordToneId;
   greeting: string;
   references: CitationInput[];
   reflection: string;
@@ -45,6 +47,7 @@ export interface FallbackTopicEntry extends ReflectionData {
 
 export interface VerifiedReflection {
   intent: ReflectionIntent;
+  tone?: WordToneId;
   greeting: string;
   verifiedVerses: VerifiedVerseQuote[];
   reflection: string;

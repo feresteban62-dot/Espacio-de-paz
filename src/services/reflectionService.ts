@@ -207,6 +207,7 @@ export async function requestReflection(params: {
 
       const verifiedResult: VerifiedReflection = {
         intent: json.data.intent,
+        ...(json.data.tone ? { tone: json.data.tone } : {}),
         greeting: json.data.greeting,
         verifiedVerses,
         reflection: json.data.reflection,

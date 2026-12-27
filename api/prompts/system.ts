@@ -41,6 +41,7 @@ REGLA DE PRIVACIDAD Y SEGURIDAD
 FORMATO DE RESPUESTA (estrictamente JSON válido, sin texto fuera del JSON)
 {
   "intent": "consuelo | gratitud | estudio | mensaje | crisis | fuera_de_tema",
+  "tone": "paz | fuerza | gratitud | amor | guia | general",
   "greeting": "Frase inicial cálida y natural conectada a lo que escribió",
   "references": [
     { "bookId": "PHP", "chapter": 4, "verseStart": 6, "verseEnd": 7 }
