@@ -1,25 +1,72 @@
 import { APP_CONFIG, type ThemeId } from '../config/app.config.ts';
 import { cleanIsolatedVerseText } from '../utils/verseFormat.ts';
+import { detectWordTone, type WordToneProfile } from '../utils/wordTone.ts';
 
 /**
- * Datos estrictamente públicos y seguros para compartir en WhatsApp.
+ * Datos estrictamente públicos y seguros para compartir en WhatsApp y Estados.
  * REGLA CRÍTICA DE PRIVACIDAD: esta interfaz y todas las funciones de este módulo
- * NUNCA aceptan ni incluyen mensajes personales del usuario, repreguntas ni notas privadas.
+ * NUNCA aceptan ni incluyen mensajes personales del usuario, repreguntas, notas privadas
+ * ni información de depuración (Origen, debugError, ?debug=1).
  */
 export interface PublicSharePayload {
   reference: string;
   verseText: string;
   whatsappSummary?: string;
+  shortReflection?: string;
+  intent?: string;
+  fallbackId?: string;
   siteUrl?: string;
 }
 
 export type ShareCardFormat = 'story' | 'square';
 
 export const TRUNCATION_SUFFIX = '… (lee el pasaje completo en la app)';
+const CANONICAL_PUBLIC_URL = 'https://espacio-de-paz.vercel.app';
+
+function stripDebugArtifacts(raw: string): string {
+  return raw
+    .replace(/\bOrigen\s*:[^\n]*/gi, '')
+    .replace(/\bDetalle\s*:[^\n]*/gi, '')
+    .replace(/\bdebugError\s*:[^\n]*/gi, '')
+    .replace(/[?&]debug=(1|true)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function trimCleanLine(raw: string, maxChars: number): string {
+  const clean = stripDebugArtifacts(raw);
+  if (clean.length <= maxChars) return clean;
+  const slice = clean.slice(0, maxChars);
+  const lastSentence = Math.max(
+    slice.lastIndexOf('. '),
+    slice.lastIndexOf('! '),
+    slice.lastIndexOf('? ')
+  );
+  if (lastSentence >= Math.floor(maxChars * 0.55)) {
+    return slice.slice(0, lastSentence + 1).trim();
+  }
+  const lastSpace = slice.lastIndexOf(' ');
+  return `${(lastSpace > 24 ? slice.slice(0, lastSpace) : slice).trim().replace(/[,;:\-–—]+$/, '')}…`;
+}
+
+function sanitizeShareUrl(rawUrl: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return CANONICAL_PUBLIC_URL;
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const parsed = new URL(withProto);
+    // Compartir siempre la URL raíz limpia, sin ?debug=1 ni parámetros temporales
+    return `${parsed.protocol}//${parsed.host}`.replace(/\/+$/, '');
+  } catch {
+    return trimmed
+      .replace(/[?#].*$/, '')
+      .replace(/\/+$/, '') || CANONICAL_PUBLIC_URL;
+  }
+}
 
 /**
- * Normaliza y devuelve únicamente los campos permitidos para compartir públicamente,
- * descartando cualquier campo privado accidental en tiempo de ejecución.
+ * Normaliza y devuelve únicamente los 4 campos públicos permitidos para compartir,
+ * descartando cualquier campo privado o de depuración accidental en tiempo de ejecución.
  */
 export function sanitizePublicSharePayload(raw: PublicSharePayload): {
   reference: string;
@@ -27,52 +74,105 @@ export function sanitizePublicSharePayload(raw: PublicSharePayload): {
   whatsappSummary: string;
   siteUrl: string;
 } {
-  const reference = typeof raw.reference === 'string' ? raw.reference.trim() : '';
+  const reference =
+    typeof raw.reference === 'string' ? stripDebugArtifacts(raw.reference) : '';
   const verseText =
-    typeof raw.verseText === 'string' ? cleanIsolatedVerseText(raw.verseText) : '';
-  const whatsappSummary =
-    typeof raw.whatsappSummary === 'string' ? raw.whatsappSummary.trim().slice(0, 160) : '';
+    typeof raw.verseText === 'string'
+      ? cleanIsolatedVerseText(stripDebugArtifacts(raw.verseText))
+      : '';
+
+  const rawSummaryCandidate =
+    typeof raw.whatsappSummary === 'string' && raw.whatsappSummary.trim()
+      ? raw.whatsappSummary
+      : typeof raw.shortReflection === 'string'
+        ? raw.shortReflection
+        : '';
+  const whatsappSummary = trimCleanLine(rawSummaryCandidate, 160);
 
   const envSiteUrl = APP_CONFIG.siteUrl.trim().replace(/\/+$/, '');
   const browserOrigin =
     typeof window !== 'undefined' &&
     window.location?.origin &&
-    /^https?:\/\//i.test(window.location.origin)
+    /^https:\/\//i.test(window.location.origin) &&
+    !/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(window.location.origin)
       ? window.location.origin.trim().replace(/\/+$/, '')
       : '';
 
-  const fallbackOrigin = envSiteUrl || browserOrigin;
-
-  const siteUrl = (typeof raw.siteUrl === 'string' && raw.siteUrl.trim()
-    ? raw.siteUrl.trim()
-    : fallbackOrigin
-  ).replace(/\/+$/, '');
+  const fallbackOrigin = envSiteUrl || browserOrigin || CANONICAL_PUBLIC_URL;
+  const chosenUrl =
+    typeof raw.siteUrl === 'string' && raw.siteUrl.trim() ? raw.siteUrl.trim() : fallbackOrigin;
+  const siteUrl = sanitizeShareUrl(chosenUrl);
 
   return { reference, verseText, whatsappSummary, siteUrl };
 }
 
+export function resolveShareTone(raw: PublicSharePayload): WordToneProfile {
+  const safe = sanitizePublicSharePayload(raw);
+  return detectWordTone({
+    intent: typeof raw.intent === 'string' ? raw.intent : undefined,
+    fallbackId: typeof raw.fallbackId === 'string' ? raw.fallbackId : undefined,
+    reference: safe.reference,
+    verseText: safe.verseText,
+    whatsappSummary: safe.whatsappSummary,
+  });
+}
+
 /**
- * Construye texto bien formateado para grupos o chats de WhatsApp:
- * solo versículo literal verificado (limpio para cita aislada) + frase esperanzadora general + URL.
+ * Construye mensaje dinámico y limpio en burbuja de WhatsApp:
+ * - Encabezado con emojis acordes al tono de la palabra
+ * - Cita breve verificada y referencia
+ * - Reflexión corta pública (1–2 líneas)
+ * - Frase corta interactiva acorde al tema + URL limpia (sin ?debug=1 ni datos privados)
  */
 export function buildWhatsAppChatText(raw: PublicSharePayload): string {
-  const { reference, verseText, whatsappSummary, siteUrl } = sanitizePublicSharePayload(raw);
-  const parts: string[] = [];
+  const safe = sanitizePublicSharePayload(raw);
+  const tone = resolveShareTone(raw);
+  const blocks: string[] = [];
 
-  if (verseText) {
-    parts.push(`“${verseText}”`);
-    if (reference) {
-      parts.push(`— ${reference} (${APP_CONFIG.bible.shortAbbreviation})`);
-    }
+  blocks.push(
+    `${tone.primaryEmoji} *${APP_CONFIG.appName}* — Una palabra para hoy ${tone.secondaryEmoji}`
+  );
+
+  if (safe.verseText) {
+    const briefVerse = trimCleanLine(safe.verseText, 240);
+    const quoteBlock = safe.reference
+      ? `"${briefVerse}"\n— ${safe.reference}`
+      : `"${briefVerse}"`;
+    blocks.push(quoteBlock);
   }
 
-  if (whatsappSummary) {
-    parts.push(whatsappSummary);
+  if (safe.whatsappSummary) {
+    blocks.push(safe.whatsappSummary);
   }
 
-  parts.push(siteUrl ? `${APP_CONFIG.appName}: ${siteUrl}` : APP_CONFIG.appName);
+  blocks.push(`${tone.closingPrompt}\n${safe.siteUrl}`);
 
-  return parts.join('\n\n');
+  return blocks.join('\n\n');
+}
+
+/**
+ * Construye el texto/caption dinámico para «Subir al estado», reutilizando
+ * exactamente el mismo helper de tono/tema (sin debug ni datos privados).
+ */
+export function buildStatusCaptionText(raw: PublicSharePayload): string {
+  const safe = sanitizePublicSharePayload(raw);
+  const tone = resolveShareTone(raw);
+  const lines: string[] = [];
+
+  const headline = safe.reference
+    ? `${tone.primaryEmoji} ${safe.reference} ${tone.secondaryEmoji}`
+    : `${tone.primaryEmoji} ${APP_CONFIG.appName} ${tone.secondaryEmoji}`;
+  lines.push(headline);
+
+  if (safe.whatsappSummary) {
+    lines.push(safe.whatsappSummary);
+  } else if (safe.verseText) {
+    lines.push(`"${trimCleanLine(safe.verseText, 140)}"`);
+  }
+
+  lines.push(`${tone.closingPrompt}\n${safe.siteUrl}`);
+
+  return lines.join('\n\n');
 }
 
 export function buildWhatsAppDeepLink(raw: PublicSharePayload): string {
@@ -279,7 +379,10 @@ export async function generateShareCardImage(
   await waitForLoraFontSafe();
 
   const safe = sanitizePublicSharePayload(raw);
+  const tone = resolveShareTone(raw);
   const palette = APP_CONFIG.themes[theme];
+  const cardAccent = theme === 'night' ? tone.nightAccentTint : tone.dayAccentTint;
+  const cardOrb = theme === 'night' ? tone.nightOrbTint : tone.dayOrbTint;
   const serifStack = '"Lora", "Iowan Old Style", Georgia, serif';
 
   const width = 1080;
@@ -300,9 +403,9 @@ export async function generateShareCardImage(
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Halo radial superior muy tenue
+  // Halo radial superior sutil adaptado al tono de la palabra
   const orbGrad = ctx.createRadialGradient(width / 2, height * 0.16, 20, width / 2, height * 0.16, width * 0.62);
-  orbGrad.addColorStop(0, theme === 'night' ? 'rgba(216, 176, 108, 0.12)' : 'rgba(214, 168, 96, 0.14)');
+  orbGrad.addColorStop(0, cardOrb);
   orbGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = orbGrad;
   ctx.fillRect(0, 0, width, height);
@@ -319,11 +422,11 @@ export async function generateShareCardImage(
   ctx.lineWidth = 3;
   ctx.strokeRect(marginX, marginY, cardW, cardH);
 
-  ctx.fillStyle = palette.accent;
+  ctx.fillStyle = cardAccent;
   ctx.fillRect(marginX, marginY, cardW, 10);
 
   const emblemY = format === 'story' ? marginY + 150 : marginY + 108;
-  drawOpenBookEmblem(ctx, width / 2, emblemY, format === 'story' ? 1.1 : 0.92, palette.accent, palette.accentSoft);
+  drawOpenBookEmblem(ctx, width / 2, emblemY, format === 'story' ? 1.1 : 0.92, cardAccent, palette.accentSoft);
 
   const mainQuote = safe.verseText
     ? `“${safe.verseText}”`
@@ -332,14 +435,16 @@ export async function generateShareCardImage(
   const textPaddingX = 88;
   const textMaxWidth = cardW - textPaddingX * 2;
   const hasSummaryBelow = Boolean(safe.verseText && safe.whatsappSummary && format === 'story');
+  const hasToneClosing = format === 'story';
 
   const contentTop = emblemY + (format === 'story' ? 130 : 92);
-  const footerReserve = format === 'story' ? 255 : 200;
+  const footerReserve = format === 'story' ? 275 : 200;
   const summaryReserve = hasSummaryBelow ? 185 : 0;
+  const closingReserve = hasToneClosing ? 64 : 0;
   const refReserve = safe.reference ? 96 : 24;
   const maxQuoteHeight = Math.max(
     200,
-    marginY + cardH - footerReserve - summaryReserve - refReserve - contentTop
+    marginY + cardH - footerReserve - summaryReserve - closingReserve - refReserve - contentTop
   );
 
   const measureSerif: TextWidthMeasurer = (sample, size) => {
@@ -359,7 +464,8 @@ export async function generateShareCardImage(
   const totalBlockHeight =
     fitted.lines.length * fitted.lineHeight +
     (safe.reference ? 64 : 0) +
-    (hasSummaryBelow ? 115 : 0);
+    (hasSummaryBelow ? 115 : 0) +
+    (hasToneClosing ? 58 : 0);
 
   const availableCenterZone = marginY + cardH - footerReserve - contentTop;
   let cursorY =
@@ -377,13 +483,13 @@ export async function generateShareCardImage(
 
   if (safe.reference) {
     cursorY += 26;
-    ctx.fillStyle = palette.accent;
+    ctx.fillStyle = cardAccent;
     ctx.font = `600 ${format === 'story' ? 32 : 28}px system-ui, -apple-system, "Segoe UI", sans-serif`;
     ctx.fillText(`${safe.reference} · ONBV`, width / 2, cursorY);
   }
 
   if (hasSummaryBelow) {
-    cursorY += 68;
+    cursorY += 64;
     ctx.fillStyle = palette.textMuted;
     const sumMeasurer: TextWidthMeasurer = (sample, size) => {
       ctx.font = `400 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
@@ -400,6 +506,13 @@ export async function generateShareCardImage(
       ctx.fillText(sLine, width / 2, cursorY);
       cursorY += 40;
     }
+  }
+
+  if (hasToneClosing) {
+    cursorY += 44;
+    ctx.fillStyle = cardAccent;
+    ctx.font = `italic 400 30px ${serifStack}`;
+    ctx.fillText(tone.closingPrompt, width / 2, cursorY);
   }
 
   const footerDividerY = marginY + cardH - (format === 'story' ? 175 : 136);

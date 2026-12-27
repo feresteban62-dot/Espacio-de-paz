@@ -57,7 +57,7 @@
     />
     <meta name="twitter:image" content="__SITE_URL__/og-card.png" />
 
-    <!-- Evitar destello de tema al cargar (sincronizado con Mañana tibia / Noche en calma) -->
+    <!-- Evitar destello de tema al cargar + capturar beforeinstallprompt globalmente antes de montar React -->
     <script>
       (function () {
         try {
@@ -70,6 +70,18 @@
           if (!isNaN(savedScale) && savedScale >= 0.85 && savedScale <= 1.45) {
             document.documentElement.style.setProperty('--font-scale', String(savedScale));
           }
+        } catch (e) {}
+        try {
+          window.__edpDeferredInstallPrompt = null;
+          window.__edpAppInstalled = false;
+          window.addEventListener('beforeinstallprompt', function (ev) {
+            ev.preventDefault();
+            window.__edpDeferredInstallPrompt = ev;
+          });
+          window.addEventListener('appinstalled', function () {
+            window.__edpDeferredInstallPrompt = null;
+            window.__edpAppInstalled = true;
+          });
         } catch (e) {}
       })();
     </script>

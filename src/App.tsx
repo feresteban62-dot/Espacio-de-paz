@@ -33,7 +33,9 @@ import type {
   VerseUnderstandContext,
 } from './types/reflection';
 import {
+  clearEarlyDeferredInstallPrompt,
   detectCurrentPlatform,
+  getEarlyDeferredInstallPrompt,
   type BeforeInstallPromptEvent,
   type PlatformInfo,
 } from './utils/platform';
@@ -111,10 +113,10 @@ export function App() {
   const [shareAppOpen, setShareAppOpen] = useState(false);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
 
-  // Detección de plataforma + evento nativo de instalación PWA (Android Chrome/Brave)
+  // Detección de plataforma + evento nativo de instalación PWA (capturado desde el inicio)
   const [platform, setPlatform] = useState<PlatformInfo>(() => detectCurrentPlatform());
   const [deferredInstallPrompt, setDeferredInstallPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
+    useState<BeforeInstallPromptEvent | null>(() => getEarlyDeferredInstallPrompt());
 
   // Estado temporal de conversación en memoria (nunca guardado en disco ni servidor)
   const [conversationTurns, setConversationTurns] = useState<ConversationTurn[]>([]);
@@ -289,22 +291,42 @@ export function App() {
       .catch(() => {});
   }, [view]);
 
-  // Capturar beforeinstallprompt y appinstalled sin lanzar popups invasivos al cargar
+  // Capturar beforeinstallprompt, appinstalled y cambios de display-mode: standalone
   useEffect(() => {
+    const earlyPrompt = getEarlyDeferredInstallPrompt();
+    if (earlyPrompt) {
+      setDeferredInstallPrompt(earlyPrompt);
+    }
+
     function onBeforeInstallPrompt(e: Event) {
       e.preventDefault();
       setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
     }
     function onAppInstalled() {
+      clearEarlyDeferredInstallPrompt();
       setDeferredInstallPrompt(null);
       setPlatform((prev) => ({ ...prev, isStandalone: true }));
     }
 
+    const standaloneMql =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(display-mode: standalone)')
+        : null;
+    function onDisplayModeChange(ev: MediaQueryListEvent) {
+      if (ev.matches) {
+        clearEarlyDeferredInstallPrompt();
+        setDeferredInstallPrompt(null);
+        setPlatform((prev) => ({ ...prev, isStandalone: true }));
+      }
+    }
+
     window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
     window.addEventListener('appinstalled', onAppInstalled);
+    standaloneMql?.addEventListener?.('change', onDisplayModeChange);
     return () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
       window.removeEventListener('appinstalled', onAppInstalled);
+      standaloneMql?.removeEventListener?.('change', onDisplayModeChange);
     };
   }, []);
 
@@ -768,8 +790,13 @@ export function App() {
               installGuideOpen={installGuideOpen}
               onOpenInstallGuide={handleOpenInstallGuideModal}
               onCloseInstallGuide={handleCloseInstallGuideModal}
-              onConsumeInstallPrompt={() => setDeferredInstallPrompt(null)}
+              onConsumeInstallPrompt={() => {
+                clearEarlyDeferredInstallPrompt();
+                setDeferredInstallPrompt(null);
+              }}
               onAppInstalled={() => {
+                clearEarlyDeferredInstallPrompt();
+                setDeferredInstallPrompt(null);
                 setPlatform((prev) => ({ ...prev, isStandalone: true }));
                 showNotice('Instalación lista', `${APP_CONFIG.appName} se guardó en tu teléfono.`);
               }}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { APP_CONFIG, type ThemeId } from '../config/app.config';
 import {
+  buildStatusCaptionText,
   buildWhatsAppChatText,
   buildWhatsAppDeepLink,
   canShareFileNatively,
@@ -34,6 +35,7 @@ export function WhatsAppShareModal({
   const [generatingStory, setGeneratingStory] = useState(false);
   const [generatingSquare, setGeneratingSquare] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
+  const [copiedStatusCaption, setCopiedStatusCaption] = useState(false);
 
   const storyUrlRef = useRef<string | null>(null);
   const squareUrlRef = useRef<string | null>(null);
@@ -41,6 +43,11 @@ export function WhatsAppShareModal({
 
   const chatText = useMemo(
     () => (payload ? buildWhatsAppChatText(payload) : ''),
+    [payload]
+  );
+
+  const statusCaption = useMemo(
+    () => (payload ? buildStatusCaptionText(payload) : ''),
     [payload]
   );
 
@@ -71,6 +78,7 @@ export function WhatsAppShareModal({
     let active = true;
     setMode('story');
     setCopiedText(false);
+    setCopiedStatusCaption(false);
     setGeneratingStory(true);
 
     // Limpiar tarjeta cuadrada previa al abrir un nuevo contenido
@@ -127,24 +135,53 @@ export function WhatsAppShareModal({
     }
   }
 
-  async function handleShareImage(card: GeneratedCardResult) {
+  async function copyPlainTextSafe(text: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Intentar respaldo
+    }
+    try {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.setAttribute('readonly', '');
+      temp.style.position = 'fixed';
+      temp.style.top = '-9999px';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.focus();
+      temp.select();
+      temp.setSelectionRange(0, text.length);
+      const ok = Boolean(document.execCommand && document.execCommand('copy'));
+      document.body.removeChild(temp);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async function handleShareImage(card: GeneratedCardResult, includeStatusCaption = false) {
     if (canShareFileNatively(card.file)) {
       try {
         await navigator.share({
           files: [card.file],
           title: payload?.reference || APP_CONFIG.appName,
+          ...(includeStatusCaption && statusCaption ? { text: statusCaption } : {}),
         });
         return;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
       }
     }
-    // En WebViews internos (TikTok/Instagram/Facebook), a.download suele bloquearse en silencio:
+    // En WebViews internos (WhatsApp/TikTok/Instagram/Facebook), a.download suele bloquearse en silencio:
     // evitamos un mensaje falso de descarga exitosa y orientamos con claridad.
     if (inAppBrowser) {
       onShowNotice(
         'Cómo guardar esta imagen',
-        'Mantén pulsada la imagen para guardarla en tu teléfono, o toca los tres puntos (⋮) → Abrir en Chrome / Safari.'
+        'Mantén pulsada la imagen para guardarla en tu teléfono o ábrelo en Chrome / Safari.'
       );
       return;
     }
@@ -165,13 +202,24 @@ export function WhatsAppShareModal({
   }
 
   async function handleCopyText() {
-    try {
-      await navigator.clipboard.writeText(chatText);
+    const ok = await copyPlainTextSafe(chatText);
+    if (ok) {
       setCopiedText(true);
       onShowNotice('Texto copiado', 'Listo para pegar en cualquier chat o grupo.');
       window.setTimeout(() => setCopiedText(false), 3000);
-    } catch {
+    } else {
       onShowNotice('No se pudo copiar automáticamente', 'Puedes abrir WhatsApp directo con el botón.');
+    }
+  }
+
+  async function handleCopyStatusCaption() {
+    const ok = await copyPlainTextSafe(statusCaption);
+    if (ok) {
+      setCopiedStatusCaption(true);
+      onShowNotice('Texto de estado copiado', 'Ya puedes pegarlo como pie al subir tu estado.');
+      window.setTimeout(() => setCopiedStatusCaption(false), 3000);
+    } else {
+      onShowNotice('No se pudo copiar automáticamente', 'Puedes seleccionar el texto manualmente.');
     }
   }
 
@@ -228,11 +276,11 @@ export function WhatsAppShareModal({
           </button>
         </div>
 
-        {/* Opción 1: Imagen vertical 9:16 para Estado */}
+        {/* Opción 1: Subir al estado (tarjeta 9:16 + caption dinámico acorde al tema) */}
         {mode === 'story' && (
           <div className="modal-body" role="tabpanel">
             <p className="helper-text" style={{ padding: 0 }}>
-              Tarjeta vertical (9:16) creada en tu dispositivo con el pasaje verificado. Nunca incluye tus mensajes privados.
+              Tarjeta vertical (9:16) y texto acorde al tema para subir a tu estado. Nunca incluye tus mensajes privados.
             </p>
 
             <div className="card-preview-frame card-preview-story">
@@ -250,22 +298,22 @@ export function WhatsAppShareModal({
               <div className="modal-actions-stack">
                 {inAppBrowser && !storySupportsNativeShare ? (
                   <p className="fallback-gentle-banner" role="status">
-                    Mantén pulsada la imagen para guardarla en tu teléfono, o toca los tres puntos (⋮) → Abrir en Chrome / Safari.
+                    Mantén pulsada la imagen para guardarla en tu teléfono, o ábrelo en Chrome / Safari.
                   </p>
                 ) : storySupportsNativeShare ? (
                   <button
                     type="button"
                     className="btn-primary"
-                    onClick={() => handleShareImage(storyCard)}
+                    onClick={() => handleShareImage(storyCard, true)}
                   >
                     <ShareIcon size={18} />
-                    <span>Compartir imagen</span>
+                    <span>Subir al estado / compartir</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     className="btn-primary"
-                    onClick={() => handleShareImage(storyCard)}
+                    onClick={() => handleShareImage(storyCard, true)}
                   >
                     <DownloadIcon size={18} />
                     <span>Descargar imagen (9:16)</span>
@@ -273,7 +321,16 @@ export function WhatsAppShareModal({
                 )}
 
                 <div className="modal-actions-row">
-                  {storySupportsNativeShare && !inAppBrowser && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={handleCopyStatusCaption}
+                  >
+                    <CopyIcon size={16} />
+                    <span>{copiedStatusCaption ? 'Texto copiado' : 'Copiar texto para estado'}</span>
+                  </button>
+
+                  {storySupportsNativeShare && !inAppBrowser ? (
                     <button
                       type="button"
                       className="btn-secondary"
@@ -285,17 +342,17 @@ export function WhatsAppShareModal({
                       <DownloadIcon size={17} />
                       <span>Descargar PNG</span>
                     </button>
+                  ) : (
+                    <a
+                      href={deepLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-secondary modal-link-btn"
+                    >
+                      <ShareIcon size={17} />
+                      <span>Abrir WhatsApp</span>
+                    </a>
                   )}
-
-                  <a
-                    href={deepLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-secondary modal-link-btn"
-                  >
-                    <ShareIcon size={17} />
-                    <span>Abrir WhatsApp</span>
-                  </a>
                 </div>
               </div>
             )}

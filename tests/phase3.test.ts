@@ -43,6 +43,7 @@ import {
 import { extractLiteralPassageFromBook } from '../src/services/referenceValidator.ts';
 import { CLIENT_TIMEOUT_MS } from '../src/services/reflectionService.ts';
 import {
+  buildStatusCaptionText,
   buildWhatsAppChatText,
   buildWhatsAppDeepLink,
   fitSerifBlock,
@@ -51,9 +52,14 @@ import {
   type PublicSharePayload,
 } from '../src/services/whatsappShare.ts';
 import type { BibleBookData } from '../src/types/bible.ts';
-import { detectPlatformFromUA } from '../src/utils/platform.ts';
+import {
+  buildAndroidChromeIntentUrl,
+  detectPlatformFromUA,
+  stripDebugQueryFromUrl,
+} from '../src/utils/platform.ts';
 import { parseQrSearchParams } from '../src/utils/qrLinks.ts';
 import { cleanIsolatedVerseText } from '../src/utils/verseFormat.ts';
+import { detectWordTone } from '../src/utils/wordTone.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -717,4 +723,89 @@ test('21. Versículo raro sin nota offline devuelve invitación serena del capí
       `No debe mencionar "${forbidden}" en versículo sin nota`
     );
   }
+});
+
+test('22. PWA estricta (manifest id/icons, WebViews WhatsApp/Telegram/wv, Chrome Intent) y tono dinámico de WhatsApp/Estados', async () => {
+  // Manifest estrictamente instalable en Chrome Android
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(ROOT, 'public/manifest.webmanifest'), 'utf8')
+  ) as {
+    id?: string;
+    start_url?: string;
+    scope?: string;
+    display?: string;
+    icons?: Array<{ sizes?: string; purpose?: string }>;
+  };
+  assert.equal(manifest.id, '/');
+  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(manifest.icons?.some((i) => i.sizes === '192x192' && i.purpose === 'any'));
+  assert.ok(manifest.icons?.some((i) => i.sizes === '192x192' && i.purpose === 'maskable'));
+  assert.ok(manifest.icons?.some((i) => i.sizes === '512x512' && i.purpose === 'any'));
+  assert.ok(manifest.icons?.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
+
+  // Navegadores embebidos: WhatsApp, Telegram y WebView genérico Android (; wv)
+  const waAndroid = detectPlatformFromUA(
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/121.0.0.0 Mobile Safari/537.36 WhatsApp/2.24.2',
+    false
+  );
+  assert.equal(waAndroid.inAppBrowser, 'whatsapp');
+  assert.equal(waAndroid.os, 'android');
+
+  const tgAndroid = detectPlatformFromUA(
+    'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36 Telegram-Android',
+    false
+  );
+  assert.equal(tgAndroid.inAppBrowser, 'telegram');
+
+  const genericWv = detectPlatformFromUA(
+    'Mozilla/5.0 (Linux; Android 13; SM-A546E Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/121.0.6167.143 Mobile Safari/537.36',
+    false
+  );
+  assert.equal(genericWv.inAppBrowser, 'webview');
+
+  // Enlace Android Chrome Intent limpia ?debug=1
+  assert.equal(
+    stripDebugQueryFromUrl('https://espacio-de-paz.vercel.app/?debug=1'),
+    'https://espacio-de-paz.vercel.app'
+  );
+  assert.equal(
+    buildAndroidChromeIntentUrl('https://espacio-de-paz.vercel.app/?debug=1'),
+    'intent://espacio-de-paz.vercel.app#Intent;scheme=https;package=com.android.chrome;end'
+  );
+
+  // Helper de tema/tono (los 6 tonos exactos)
+  assert.equal(detectWordTone({ fallbackId: 'paz' }).closingPrompt, 'Respira hondo hoy.');
+  assert.equal(detectWordTone({ fallbackId: 'cansancio' }).closingPrompt, 'Un paso a la vez, no estás solo/a.');
+  assert.equal(detectWordTone({ intent: 'gratitud' }).closingPrompt, 'Hoy toca agradecer lo bueno.');
+  assert.equal(detectWordTone({ fallbackId: 'familia' }).closingPrompt, 'Que esto abrace tu corazón hoy.');
+  assert.equal(detectWordTone({ fallbackId: 'sabiduria' }).closingPrompt, 'Que tengas claridad en tu camino.');
+  assert.equal(
+    detectWordTone({
+      reference: 'Génesis 1:1',
+      verseText: 'En el principio creó Dios los cielos y la tierra.',
+    }).closingPrompt,
+    '¿Cómo te llega esto hoy?'
+  );
+
+  // Burbuja dinámica de WhatsApp y caption de Estado (sin debug ni ?debug=1)
+  const payload: PublicSharePayload = {
+    reference: 'Filipenses 4:6-7',
+    verseText: 'No se preocupen por nada; más bien, oren y pídanle a Dios todo lo que necesiten.',
+    whatsappSummary: 'Soltar lo que pesa en oración trae calma verdadera. Origen: primary Detalle: test',
+    fallbackId: 'paz',
+    siteUrl: 'https://espacio-de-paz.vercel.app/?debug=1',
+  };
+  const waMsg = buildWhatsAppChatText(payload);
+  assert.match(waMsg, /🕊️ \*Espacio de Paz\* — Una palabra para hoy 🌿/);
+  assert.match(waMsg, /— Filipenses 4:6-7/);
+  assert.match(waMsg, /Respira hondo hoy\./);
+  assert.match(waMsg, /https:\/\/espacio-de-paz\.vercel\.app$/);
+  assert.equal(/Origen:|Detalle:|debugError|\?debug=/i.test(waMsg), false);
+
+  const caption = buildStatusCaptionText(payload);
+  assert.match(caption, /🕊️/);
+  assert.match(caption, /Respira hondo hoy\./);
+  assert.equal(/Origen:|Detalle:|debugError|\?debug=/i.test(caption), false);
 });
