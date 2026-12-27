@@ -223,6 +223,7 @@ const TONE_LEXICONS: Record<SpecificToneId, ToneLexicon> = {
     exact: ['valor', 'duelo', 'luto', 'peso', 'roca', 'valle', 'carga', 'dolor', 'llanto'],
     stems: [
       'fuerz',
+      'fuert',
       'fortal',
       'valient',
       'anim',
@@ -236,8 +237,7 @@ const TONE_LEXICONS: Record<SpecificToneId, ToneLexicon> = {
       'super',
       'agobi',
       'agot',
-      'cansanc',
-      'cansad',
+      'cans',
       'extenu',
       'rendir',
       'tropez',
@@ -262,8 +262,22 @@ const TONE_LEXICONS: Record<SpecificToneId, ToneLexicon> = {
       'alient',
       'debil',
       'desmay',
+      'desfallec',
     ],
     idioms: [
+      'renovaran sus fuerzas',
+      'renovar fuerzas',
+      'renueva tus fuerzas',
+      'renueva mis fuerzas',
+      'se agotan tus fuerzas',
+      'agotan tus fuerzas',
+      'agotan las fuerzas',
+      'sin fuerzas',
+      'alas de aguilas',
+      'alas de aguila',
+      'no se cansaran',
+      'no desfalleceran',
+      'apoyarse en dios',
       'no dar mas',
       'no puedo mas',
       'sin bateria',
@@ -303,6 +317,7 @@ const TONE_LEXICONS: Record<SpecificToneId, ToneLexicon> = {
       'falta en casa',
     ],
     passageHints: [
+      /\bisaias\s+40:31\b/,
       /\bisaias\s+40\b/,
       /\bisaias\s+41:10\b/,
       /\bjosue\s+1:9\b/,
@@ -452,7 +467,7 @@ const TONE_LEXICONS: Record<SpecificToneId, ToneLexicon> = {
     ],
   },
   guia: {
-    exact: ['guia', 'rumbo', 'mapa', 'senda', 'paso', 'pasos', 'duda', 'dudas', 'norte', 'camino'],
+    exact: ['guia', 'rumbo', 'mapa', 'senda', 'paso', 'pasos', 'duda', 'dudas', 'norte', 'camino', 'caminos'],
     stems: [
       'guiar',
       'guiam',
@@ -469,7 +484,6 @@ const TONE_LEXICONS: Record<SpecificToneId, ToneLexicon> = {
       'eleg',
       'eleccion',
       'rumb',
-      'camin',
       'vered',
       'direcc',
       'orient',
@@ -480,14 +494,12 @@ const TONE_LEXICONS: Record<SpecificToneId, ToneLexicon> = {
       'trabaj',
       'ofici',
       'vocacion',
-      'espera',
       'incertid',
       'encrucij',
       'horizont',
       'lampar',
       'alumbr',
       'ilumin',
-      'aprend',
       'ensen',
       'entend',
       'encomiend',
@@ -497,7 +509,6 @@ const TONE_LEXICONS: Record<SpecificToneId, ToneLexicon> = {
       'no saber que hacer',
       'que camino tomar',
       'dar el siguiente paso',
-      'siguiente paso',
       'antes de decidir',
       'tomar una decision',
       'elegir rumbo',
@@ -513,6 +524,7 @@ const TONE_LEXICONS: Record<SpecificToneId, ToneLexicon> = {
       'luz a mi camino',
       'a su tiempo',
       'esperar respuesta',
+      'tiempo de espera',
       'buscar consejo',
       'sin apuro',
       'sin prisa',
@@ -579,10 +591,16 @@ function scoreFieldForTone(
   const uniqueTokens = new Set(tokens);
   const matchedRoots = new Set<string>();
 
-  // 1. Expresiones idiomáticas / metáforas de intención (alta señal semántica)
-  for (const idiom of lexicon.idioms) {
-    if (normalizedText.includes(idiom)) {
+  // 1. Expresiones idiomáticas / metáforas de intención (evita doble conteo de subfrases anidadas)
+  const matchedIdioms: string[] = [];
+  const sortedIdioms = [...lexicon.idioms].sort((a, b) => b.length - a.length);
+  for (const idiom of sortedIdioms) {
+    if (
+      normalizedText.includes(idiom) &&
+      !matchedIdioms.some((longer) => longer.includes(idiom))
+    ) {
       rawScore += 3.8;
+      matchedIdioms.push(idiom);
     }
   }
 
@@ -650,12 +668,12 @@ export function detectWordToneDetailed(input: WordToneInput): WordToneDetectionR
     }
   }
 
-  // Prior suave por referencia bíblica emblemática
+  // Prior por referencia bíblica emblemática
   const normRef = normalizeForTone(input.reference || '');
   if (normRef) {
     for (const toneId of SPECIFIC_TONES) {
       if (TONE_LEXICONS[toneId].passageHints.some((rx) => rx.test(normRef))) {
-        scores[toneId] += 1.8;
+        scores[toneId] += 2.8;
       }
     }
   }

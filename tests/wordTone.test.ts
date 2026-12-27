@@ -164,3 +164,42 @@ test('WT8. WhatsApp y Estado usan el tono semántico implícito sin filtrar debu
   assert.ok(caption.length <= 58);
   assert.equal(/ONBV|\?debug=|Origen:|debugError/i.test(caption), false);
 });
+
+test('WT9. Isaías 40:31 ("renovarán sus fuerzas" / "cuando se agotan tus fuerzas") clasifica como fuerza y NO guia', () => {
+  const isa4031Payload: PublicSharePayload = {
+    reference: 'Isaías 40:31',
+    verseText:
+      'Pero los que esperan en el Señor renovarán sus fuerzas: emprenderán vuelo como si tuvieran alas de águilas, correrán y no se cansarán, caminarán y no desfallecerán.',
+    shortReflection:
+      'Justo antes de este versículo, Isaías dice que hasta los jóvenes más fuertes se cansan y tropiezan. Por eso el secreto no está en apretar más los dientes, sino en aprender a esperar y apoyarse en Dios.',
+    whatsappSummary:
+      'Cuando se agotan tus fuerzas, confiar en Dios te renueva para dar el siguiente paso.',
+    intent: 'estudio',
+    siteUrl: 'https://espacio-de-paz.vercel.app',
+  };
+
+  const detected = detectWordTone({
+    reference: isa4031Payload.reference,
+    verseText: isa4031Payload.verseText,
+    reflection: isa4031Payload.shortReflection,
+    whatsappSummary: isa4031Payload.whatsappSummary,
+    intent: isa4031Payload.intent,
+  });
+  assert.equal(detected.id, 'fuerza');
+  assert.equal(detected.primaryEmoji, '💪');
+  assert.equal(detected.closingPrompt, 'Un paso a la vez, no estás solo/a.');
+
+  // También como versículo suelto sin reflexión
+  const standaloneIsa4031 = detectWordTone({
+    reference: 'Isaías 40:31',
+    verseText: isa4031Payload.verseText,
+  });
+  assert.equal(standaloneIsa4031.id, 'fuerza');
+
+  const wa = buildWhatsAppChatText(isa4031Payload);
+  assert.match(wa, /^💪 \*Espacio de Paz\*/);
+  assert.match(wa, /Un paso a la vez, no estás solo\/a\. 🌅/);
+
+  const caption = buildStatusCaptionText(isa4031Payload);
+  assert.equal(caption, '💪 Isaías 40:31 · espacio-de-paz.vercel.app');
+});

@@ -357,63 +357,74 @@ interface StoryEditorialPalette {
   haloInner: string;
   haloMid: string;
   accent: string;
+  closingAccent: string;
   divider: string;
 }
 
+/**
+ * Paletas nocturnas ricas (#162038 -> #1F2D4A) sin negros aplastados ni grano
+ * para resistir la compresión JPEG de WhatsApp Status sin bloques ni borrosidad.
+ */
 const STORY_TONE_PALETTES: Record<WordToneId, StoryEditorialPalette> = {
   paz: {
-    gradTop: '#0F1526',
-    gradMid: '#162434',
-    gradBottom: '#101826',
-    haloInner: 'rgba(136, 178, 168, 0.22)',
-    haloMid: 'rgba(216, 176, 108, 0.08)',
-    accent: '#9EC2B8',
-    divider: 'rgba(158, 194, 184, 0.36)',
+    gradTop: '#152238',
+    gradMid: '#1E314C',
+    gradBottom: '#16263E',
+    haloInner: 'rgba(154, 206, 194, 0.14)',
+    haloMid: 'rgba(154, 206, 194, 0.05)',
+    accent: '#B6DED3',
+    closingAccent: '#C9EAE1',
+    divider: 'rgba(182, 222, 211, 0.42)',
   },
   fuerza: {
-    gradTop: '#121527',
-    gradMid: '#212238',
-    gradBottom: '#131625',
-    haloInner: 'rgba(224, 168, 104, 0.24)',
-    haloMid: 'rgba(224, 168, 104, 0.08)',
-    accent: '#E3B072',
-    divider: 'rgba(227, 176, 114, 0.36)',
+    gradTop: '#162038',
+    gradMid: '#212F4D',
+    gradBottom: '#18243E',
+    haloInner: 'rgba(232, 188, 122, 0.14)',
+    haloMid: 'rgba(232, 188, 122, 0.05)',
+    accent: '#F0CC8E',
+    closingAccent: '#F6DCA9',
+    divider: 'rgba(240, 204, 142, 0.44)',
   },
   gratitud: {
-    gradTop: '#101527',
-    gradMid: '#1F2841',
-    gradBottom: '#131A2D',
-    haloInner: 'rgba(232, 192, 112, 0.26)',
-    haloMid: 'rgba(232, 192, 112, 0.09)',
-    accent: '#E4BF73',
-    divider: 'rgba(228, 191, 115, 0.38)',
+    gradTop: '#162139',
+    gradMid: '#213150',
+    gradBottom: '#182540',
+    haloInner: 'rgba(238, 200, 122, 0.15)',
+    haloMid: 'rgba(238, 200, 122, 0.05)',
+    accent: '#F2D28E',
+    closingAccent: '#F8E0AA',
+    divider: 'rgba(242, 210, 142, 0.44)',
   },
   amor: {
-    gradTop: '#141427',
-    gradMid: '#251D31',
-    gradBottom: '#151525',
-    haloInner: 'rgba(218, 152, 140, 0.22)',
-    haloMid: 'rgba(216, 176, 108, 0.08)',
-    accent: '#DFA094',
-    divider: 'rgba(223, 160, 148, 0.36)',
+    gradTop: '#192038',
+    gradMid: '#272C4B',
+    gradBottom: '#1B223C',
+    haloInner: 'rgba(228, 170, 158, 0.13)',
+    haloMid: 'rgba(228, 170, 158, 0.04)',
+    accent: '#F0BEB3',
+    closingAccent: '#F7D2C9',
+    divider: 'rgba(240, 190, 179, 0.42)',
   },
   guia: {
-    gradTop: '#0E1527',
-    gradMid: '#192740',
-    gradBottom: '#10192C',
-    haloInner: 'rgba(160, 188, 216, 0.22)',
-    haloMid: 'rgba(216, 176, 108, 0.08)',
-    accent: '#B5C8DC',
-    divider: 'rgba(181, 200, 220, 0.36)',
+    gradTop: '#152038',
+    gradMid: '#1F304E',
+    gradBottom: '#17243E',
+    haloInner: 'rgba(176, 206, 236, 0.14)',
+    haloMid: 'rgba(176, 206, 236, 0.05)',
+    accent: '#CCE0F4',
+    closingAccent: '#DCEBFB',
+    divider: 'rgba(204, 224, 244, 0.42)',
   },
   general: {
-    gradTop: '#101527',
-    gradMid: '#1C2640',
-    gradBottom: '#11182A',
-    haloInner: 'rgba(218, 178, 108, 0.22)',
-    haloMid: 'rgba(218, 178, 108, 0.07)',
-    accent: '#D8B06C',
-    divider: 'rgba(216, 176, 108, 0.36)',
+    gradTop: '#162038',
+    gradMid: '#1F2D4A',
+    gradBottom: '#17233C',
+    haloInner: 'rgba(232, 198, 134, 0.13)',
+    haloMid: 'rgba(232, 198, 134, 0.04)',
+    accent: '#E8CA8C',
+    closingAccent: '#F2DBA8',
+    divider: 'rgba(232, 202, 140, 0.42)',
   },
 };
 
@@ -447,45 +458,16 @@ async function waitForLoraFontSafe(): Promise<void> {
   try {
     await Promise.race([
       Promise.all([
-        document.fonts.load('400 58px "Lora"'),
-        document.fonts.load('italic 400 32px "Lora"'),
-        document.fonts.load('500 28px "Lora"'),
+        document.fonts.load('400 62px "Lora"'),
+        document.fonts.load('italic 400 37px "Lora"'),
+        document.fonts.load('500 27px "Lora"'),
         document.fonts.ready,
       ]),
-      new Promise<void>((resolve) => setTimeout(resolve, 650)),
+      new Promise<void>((resolve) => setTimeout(resolve, 1200)),
     ]);
   } catch {
     // Continuar con respaldo serif si el navegador bloquea Font Loading API
   }
-}
-
-function drawSubtleGrain(ctx: CanvasRenderingContext2D, width: number, height: number): void {
-  const tile = 128;
-  const noiseCanvas = document.createElement('canvas');
-  noiseCanvas.width = tile;
-  noiseCanvas.height = tile;
-  const nctx = noiseCanvas.getContext('2d');
-  if (!nctx) return;
-
-  const imgData = nctx.createImageData(tile, tile);
-  const data = imgData.data;
-  let seed = 133791;
-  for (let i = 0; i < data.length; i += 4) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const v = seed >>> 24;
-    data[i] = v;
-    data[i + 1] = v;
-    data[i + 2] = v;
-    data[i + 3] = 8; // ~3% de opacidad sutil
-  }
-  nctx.putImageData(imgData, 0, 0);
-
-  const pattern = ctx.createPattern(noiseCanvas, 'repeat');
-  if (!pattern) return;
-  ctx.save();
-  ctx.fillStyle = pattern;
-  ctx.fillRect(0, 0, width, height);
-  ctx.restore();
 }
 
 function drawTrackedCenteredText(
@@ -523,7 +505,7 @@ function drawEditorialDivider(
 ): void {
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.moveTo(cx - halfLen, y);
   ctx.lineTo(cx - 12, y);
@@ -543,10 +525,10 @@ function drawEditorialDivider(
 }
 
 /**
- * Genera localmente en el navegador la tarjeta editorial 9:16 edge-to-edge (1080×1920)
- * respetando estrictamente zonas seguras de WhatsApp Status:
- * - Top 0–250px: libre de texto y líneas
- * - Bottom 1560–1920px (últimos 360px): libre de texto y firma (firma en y = 1440–1520px)
+ * Genera localmente en el navegador la tarjeta editorial 9:16 edge-to-edge (1080×1920 exactos)
+ * optimizada para nitidez máxima y resistencia a la compresión de WhatsApp Status:
+ * - Cero ruido/grano procedural (evita borrosidad y manchas JPEG)
+ * - Zonas seguras obligatorias: Top 0–250px y Bottom 1560–1920px libres (firma en y = 1456–1496px)
  */
 export async function generateShareCardImage(
   raw: PublicSharePayload,
@@ -573,30 +555,31 @@ export async function generateShareCardImage(
     throw new Error('No se pudo inicializar el lienzo para generar la imagen.');
   }
 
-  // 1. Fondo degradado vertical edge-to-edge adaptado al tono semántico
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  // 1. Degradado vertical azul noche rico y amplio (sin negros aplastados ni escalones)
   const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
   bgGrad.addColorStop(0, editorial.gradTop);
-  bgGrad.addColorStop(0.52, editorial.gradMid);
+  bgGrad.addColorStop(0.5, editorial.gradMid);
   bgGrad.addColorStop(1, editorial.gradBottom);
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // 2. Halo radial ambiental suave centrado en el bloque editorial
+  // 2. Halo radial ambiental muy amplio y suave (sin mancha blanca concentrada tras las alas)
   const haloCy = format === 'story' ? 760 : 480;
-  const haloGrad = ctx.createRadialGradient(cx, haloCy, 24, cx, haloCy, width * 0.72);
+  const haloGrad = ctx.createRadialGradient(cx, haloCy, 0, cx, haloCy, width * 0.88);
   haloGrad.addColorStop(0, editorial.haloInner);
-  haloGrad.addColorStop(0.48, editorial.haloMid);
+  haloGrad.addColorStop(0.42, editorial.haloMid);
+  haloGrad.addColorStop(0.78, 'rgba(0, 0, 0, 0)');
   haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = haloGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // 3. Grano sutil procedural (~3% opacidad)
-  drawSubtleGrain(ctx, width, height);
-
-  // 4. Zonas seguras obligatorias para WhatsApp Status (y = 265 .. 1380 para bloque central, firma en 1455..1510)
-  const safeTop = format === 'story' ? 275 : 88;
-  const safeContentBottom = format === 'story' ? 1385 : 880;
-  const textMaxWidth = 840;
+  // 3. Zonas seguras obligatorias para WhatsApp Status (bloque central en y = 265..1378, firma en 1456..1496)
+  const safeTop = format === 'story' ? 265 : 88;
+  const safeContentBottom = format === 'story' ? 1378 : 872;
+  const textMaxWidth = 860;
 
   const hasRealReflection = Boolean(safe.verseText && safe.whatsappSummary);
   const mainQuote = safe.verseText || safe.whatsappSummary || APP_CONFIG.tagline;
@@ -605,22 +588,30 @@ export async function generateShareCardImage(
     ctx.font = `400 ${size}px ${serifStack}`;
     return ctx.measureText(sample).width;
   };
-  const measureSans: TextWidthMeasurer = (sample, size) => {
-    ctx.font = `400 ${size}px ${sansStack}`;
+  const measureReflectionSans: TextWidthMeasurer = (sample, size) => {
+    ctx.font = `500 ${size}px ${sansStack}`;
     return ctx.measureText(sample).width;
   };
 
+  const reflectionFontSize = 35;
+  const reflectionLineHeight = 48;
   const reflectionLines = hasRealReflection
-    ? wrapTextLinesWithMeasurer(safe.whatsappSummary, 780, 30, measureSans).slice(0, 3)
+    ? wrapTextLinesWithMeasurer(
+        safe.whatsappSummary,
+        836,
+        reflectionFontSize,
+        measureReflectionSans
+      ).slice(0, 3)
     : [];
 
-  const doveSize = doveImg ? (format === 'story' ? 104 : 84) : 0;
-  const doveBlockH = doveImg ? doveSize + 36 : 0;
-  const topDividerH = 26;
-  const openQuoteH = 52;
-  const refBlockH = safe.reference ? 72 : 16;
-  const reflBlockH = reflectionLines.length > 0 ? 44 + reflectionLines.length * 44 : 0;
-  const closingBlockH = 74;
+  const doveSize = doveImg ? (format === 'story' ? 108 : 84) : 0;
+  const doveBlockH = doveImg ? doveSize + 30 : 0;
+  const topDividerH = 24;
+  const openQuoteH = 48;
+  const refBlockH = safe.reference ? 70 : 14;
+  const reflBlockH =
+    reflectionLines.length > 0 ? 34 + reflectionLines.length * reflectionLineHeight : 0;
+  const closingBlockH = 78;
 
   const availableZoneH = safeContentBottom - safeTop;
   const maxQuoteH = Math.max(
@@ -628,9 +619,9 @@ export async function generateShareCardImage(
     availableZoneH - doveBlockH - topDividerH - openQuoteH - refBlockH - reflBlockH - closingBlockH
   );
 
-  // Versículo en serif #FBF5F0 (50–68px ideal, bajando suavemente solo para citas muy largas)
-  const maxVerseFont = format === 'story' ? 66 : 48;
-  const minVerseFont = format === 'story' ? 32 : 24;
+  // Versículo principal en serif #FAF6EE puro (52–70px ideal, bajando suavemente solo en pasajes extensos)
+  const maxVerseFont = format === 'story' ? 70 : 50;
+  const minVerseFont = format === 'story' ? 34 : 24;
   const fitted = fitSerifBlock(
     mainQuote,
     textMaxWidth,
@@ -646,44 +637,31 @@ export async function generateShareCardImage(
 
   let cursorY = safeTop + Math.max(0, (availableZoneH - totalBlockH) / 2);
 
-  // 5. Paloma dorada real integrada limpiamente sobre el bloque central (sin bordes ni caja)
+  // 4. Paloma dorada nítida directamente sobre el fondo limpio (sin halo concentrado tras las alas)
   if (doveImg) {
-    const doveGlow = ctx.createRadialGradient(
-      cx,
-      cursorY + doveSize / 2,
-      8,
-      cx,
-      cursorY + doveSize / 2,
-      doveSize * 0.95
-    );
-    doveGlow.addColorStop(0, 'rgba(226, 186, 114, 0.22)');
-    doveGlow.addColorStop(1, 'rgba(226, 186, 114, 0)');
-    ctx.fillStyle = doveGlow;
-    ctx.fillRect(cx - doveSize, cursorY - doveSize * 0.5, doveSize * 2, doveSize * 2);
-
     ctx.drawImage(doveImg, cx - doveSize / 2, cursorY, doveSize, doveSize);
-    cursorY += doveSize + 36;
+    cursorY += doveSize + 30;
   }
 
-  // 6. Línea divisoria fina discreta sobre el bloque central
-  drawEditorialDivider(ctx, cx, cursorY, 72, editorial.divider);
+  // 5. Línea divisoria fina discreta sobre el bloque central
+  drawEditorialDivider(ctx, cx, cursorY, 74, editorial.divider);
   cursorY += topDividerH;
 
-  // 7. Comilla tipográfica “ translúcida
+  // 6. Comilla tipográfica “ translúcida
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = editorial.accent;
   ctx.globalAlpha = 0.28;
-  ctx.font = `400 108px ${serifStack}`;
-  ctx.fillText('“', cx, cursorY + 74);
+  ctx.font = `400 106px ${serifStack}`;
+  ctx.fillText('“', cx, cursorY + 72);
   ctx.restore();
   cursorY += openQuoteH;
 
-  // 8. Versículo en serif #FBF5F0 con interlineado cómodo
+  // 7. Versículo principal en serif #FAF6EE puro
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#FBF5F0';
+  ctx.fillStyle = '#FAF6EE';
   ctx.font = `400 ${fitted.fontSize}px ${serifStack}`;
   cursorY += fitted.fontSize;
 
@@ -692,46 +670,46 @@ export async function generateShareCardImage(
     cursorY += fitted.lineHeight;
   }
 
-  // 9. Referencia en versalitas con color de acento (sin · ONBV)
+  // 8. Referencia firme (29px, peso 600, acento luminoso, sin · ONBV)
   if (safe.reference) {
-    cursorY += 26;
+    cursorY += 28;
     ctx.fillStyle = editorial.accent;
-    ctx.font = `600 26px ${sansStack}`;
-    drawTrackedCenteredText(ctx, safe.reference.toUpperCase(), cx, cursorY, 4.2);
-    cursorY += 46;
+    ctx.font = `600 29px ${sansStack}`;
+    drawTrackedCenteredText(ctx, safe.reference.toUpperCase(), cx, cursorY, 3.2);
+    cursorY += 42;
   }
 
-  // 10. Reflexión humana real (SOLO si existe)
+  // 9. Reflexión corta humana real (SOLO si existe: 35px, peso 500, #FAF6EE al 92 %)
   if (reflectionLines.length > 0) {
-    cursorY += 20;
-    ctx.fillStyle = 'rgba(251, 245, 240, 0.80)';
-    ctx.font = `400 30px ${sansStack}`;
+    cursorY += 24;
+    ctx.fillStyle = 'rgba(250, 246, 238, 0.92)';
+    ctx.font = `500 ${reflectionFontSize}px ${sansStack}`;
     for (const rLine of reflectionLines) {
       ctx.fillText(rLine, cx, cursorY);
-      cursorY += 44;
+      cursorY += reflectionLineHeight;
     }
-    cursorY += 18;
+    cursorY += 10;
   }
 
-  // 11. Frase de cierre acorde al tono en cursiva
+  // 10. Frase de cierre en cursiva real Lora (37px, alto contraste)
   cursorY += 34;
-  ctx.fillStyle = editorial.accent;
-  ctx.font = `italic 400 31px ${serifStack}`;
+  ctx.fillStyle = editorial.closingAccent;
+  ctx.font = `italic 400 37px ${serifStack}`;
   ctx.fillText(tone.closingPrompt, cx, cursorY);
 
-  // 12. Firma discreta en zona segura (y = 1440–1520px en 9:16; últimos 360px totalmente libres)
-  const footerDividerY = format === 'story' ? 1420 : 922;
-  drawEditorialDivider(ctx, cx, footerDividerY, 54, editorial.divider);
+  // 11. Firma inferior firme y legible en zona segura (y = 1456–1496px; últimos 360px libres)
+  const footerDividerY = format === 'story' ? 1408 : 914;
+  drawEditorialDivider(ctx, cx, footerDividerY, 58, editorial.divider);
 
-  const brandY = format === 'story' ? 1468 : 968;
-  ctx.fillStyle = 'rgba(251, 245, 240, 0.82)';
-  ctx.font = `500 22px ${serifStack}`;
-  drawTrackedCenteredText(ctx, APP_CONFIG.appName.toUpperCase(), cx, brandY, 6.2);
+  const brandY = format === 'story' ? 1456 : 962;
+  ctx.fillStyle = 'rgba(250, 246, 238, 0.92)';
+  ctx.font = `500 27px ${serifStack}`;
+  drawTrackedCenteredText(ctx, APP_CONFIG.appName.toUpperCase(), cx, brandY, 5.0);
 
-  const urlY = format === 'story' ? 1506 : 1004;
+  const urlY = format === 'story' ? 1496 : 1002;
   const displayUrl = safe.siteUrl.replace(/^https?:\/\//i, '');
-  ctx.fillStyle = 'rgba(216, 176, 108, 0.78)';
-  ctx.font = `400 21px ${sansStack}`;
+  ctx.fillStyle = 'rgba(250, 246, 238, 0.85)';
+  ctx.font = `500 25px ${sansStack}`;
   ctx.fillText(displayUrl, cx, urlY);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
