@@ -2,15 +2,15 @@
   "id": "/",
   "name": "Espacio de Paz",
   "short_name": "Espacio de Paz",
-  "description": "Acompañamiento sereno y lectura bíblica en español. Gratuito, sin anuncios y disponible sin conexión.",
+  "description": "Un rincón sereno para leer la Biblia y encontrar una palabra para hoy.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F6F1E7",
-  "theme_color": "#F6F1E7",
+  "background_color": "#101527",
+  "theme_color": "#101527",
   "categories": ["books", "lifestyle", "education"],
   "icons": [
     {
@@ -20,7 +20,7 @@
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-192.png",
+      "src": "/icons/icon-192-maskable.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
@@ -32,7 +32,7 @@
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "/icons/icon-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

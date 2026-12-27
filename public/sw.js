@@ -6,7 +6,7 @@
  * - Versionado limpio de caché para reemplazar archivos obsoletos en futuras actualizaciones.
  */
 
-const SHELL_CACHE = 'edp-shell-v6';
+const SHELL_CACHE = 'edp-shell-v7';
 const BIBLE_CACHE = 'edp-bible-spaonbv-v1';
 const AUDIO_CACHE = 'edp-audio-v1';
 const ACTIVE_CACHES = new Set([SHELL_CACHE, BIBLE_CACHE, AUDIO_CACHE]);
@@ -15,10 +15,12 @@ const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/favicon.svg',
+  '/icons/favicon-dark.png',
+  '/icons/favicon-light.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/og-card.png',
+  '/icons/dove-mark.png',
+  '/icons/dove-light-mark.png',
   '/fonts/lora-latin-400-normal.woff2',
   '/fonts/lora-latin-400-italic.woff2',
   '/fonts/lora-latin-500-normal.woff2',

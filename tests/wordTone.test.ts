@@ -151,12 +151,16 @@ test('WT8. WhatsApp y Estado usan el tono semántico implícito sin filtrar debu
   };
 
   const wa = buildWhatsAppChatText(implicitPayload);
-  assert.match(wa, /🧭 \*Espacio de Paz\* — Una palabra para hoy 💡/);
-  assert.match(wa, /Que tengas claridad en tu camino\./);
-  assert.equal(/\?debug=|Origen:|debugError/i.test(wa), false);
+  assert.match(wa, /^🧭 \*Espacio de Paz\*/);
+  assert.match(wa, /— Proverbios 3:5(?:\n|$)/);
+  assert.match(wa, /Antes de decidir, busca luz para el paso de hoy\./);
+  assert.match(wa, /Que tengas claridad en tu camino\. 💡/);
+  assert.match(wa, /\n\nhttps:\/\/espacio-de-paz\.vercel\.app$/);
+  assert.equal(/ONBV|\?debug=|Origen:|debugError/i.test(wa), false);
 
   const caption = buildStatusCaptionText(implicitPayload);
-  assert.match(caption, /🧭 Proverbios 3:5 💡/);
-  assert.match(caption, /Que tengas claridad en tu camino\./);
-  assert.equal(/\?debug=|Origen:|debugError/i.test(caption), false);
+  assert.equal(caption, '🧭 Proverbios 3:5 · espacio-de-paz.vercel.app');
+  assert.equal(caption.includes('\n'), false);
+  assert.ok(caption.length <= 58);
+  assert.equal(/ONBV|\?debug=|Origen:|debugError/i.test(caption), false);
 });

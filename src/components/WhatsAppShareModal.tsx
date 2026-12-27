@@ -22,6 +22,28 @@ interface WhatsAppShareModalProps {
 
 type ShareMode = 'story' | 'chat';
 
+/**
+ * Formatea visualmente la vista previa de la burbuja de WhatsApp
+ * convirtiendo *negritas* de WhatsApp en <strong> sin alterar el texto real.
+ */
+function renderWhatsAppBubblePreview(text: string) {
+  return text.split('\n').map((line, lineIdx, arr) => {
+    const parts = line.split(/(\*[^*]+\*)/g);
+    return (
+      <span key={lineIdx}>
+        {parts.map((part, pIdx) =>
+          part.startsWith('*') && part.endsWith('*') && part.length > 2 ? (
+            <strong key={pIdx}>{part.slice(1, -1)}</strong>
+          ) : (
+            <span key={pIdx}>{part}</span>
+          )
+        )}
+        {lineIdx < arr.length - 1 ? '\n' : ''}
+      </span>
+    );
+  });
+}
+
 export function WhatsAppShareModal({
   payload,
   theme,
@@ -31,14 +53,11 @@ export function WhatsAppShareModal({
 }: WhatsAppShareModalProps) {
   const [mode, setMode] = useState<ShareMode>('story');
   const [storyCard, setStoryCard] = useState<GeneratedCardResult | null>(null);
-  const [squareCard, setSquareCard] = useState<GeneratedCardResult | null>(null);
   const [generatingStory, setGeneratingStory] = useState(false);
-  const [generatingSquare, setGeneratingSquare] = useState(false);
-  const [copiedText, setCopiedText] = useState(false);
-  const [copiedStatusCaption, setCopiedStatusCaption] = useState(false);
+  const [copiedChat, setCopiedChat] = useState(false);
+  const [copiedCaption, setCopiedCaption] = useState(false);
 
   const storyUrlRef = useRef<string | null>(null);
-  const squareUrlRef = useRef<string | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const chatText = useMemo(
@@ -56,7 +75,7 @@ export function WhatsAppShareModal({
     [payload]
   );
 
-  // Cerrar con tecla Escape y mover foco inicial al botón cerrar
+  // Cerrar con Escape y mover foco inicial al botón cerrar
   useEffect(() => {
     if (!payload) return;
     const rafId = window.requestAnimationFrame(() => {
@@ -72,21 +91,14 @@ export function WhatsAppShareModal({
     };
   }, [payload, onClose]);
 
-  // Generar tarjeta 9:16 al abrir el modal o cambiar de tema/payload
+  // Generar tarjeta editorial 9:16 al abrir el modal o cambiar payload
   useEffect(() => {
     if (!payload) return;
     let active = true;
     setMode('story');
-    setCopiedText(false);
-    setCopiedStatusCaption(false);
+    setCopiedChat(false);
+    setCopiedCaption(false);
     setGeneratingStory(true);
-
-    // Limpiar tarjeta cuadrada previa al abrir un nuevo contenido
-    if (squareUrlRef.current) {
-      URL.revokeObjectURL(squareUrlRef.current);
-      squareUrlRef.current = null;
-    }
-    setSquareCard(null);
 
     generateShareCardImage(payload, 'story', theme)
       .then((res) => {
@@ -110,30 +122,13 @@ export function WhatsAppShareModal({
     };
   }, [payload, theme]);
 
-  // Liberar URLs de memoria al desmontar
   useEffect(() => {
     return () => {
       if (storyUrlRef.current) URL.revokeObjectURL(storyUrlRef.current);
-      if (squareUrlRef.current) URL.revokeObjectURL(squareUrlRef.current);
     };
   }, []);
 
   if (!payload) return null;
-
-  async function handleGenerateSquareCard() {
-    if (!payload) return;
-    setGeneratingSquare(true);
-    try {
-      const res = await generateShareCardImage(payload, 'square', theme);
-      if (squareUrlRef.current) URL.revokeObjectURL(squareUrlRef.current);
-      squareUrlRef.current = res.previewUrl;
-      setSquareCard(res);
-    } catch {
-      onShowNotice('No se pudo crear la imagen', 'Puedes compartir el texto listo para WhatsApp.');
-    } finally {
-      setGeneratingSquare(false);
-    }
-  }
 
   async function copyPlainTextSafe(text: string): Promise<boolean> {
     try {
@@ -142,7 +137,7 @@ export function WhatsAppShareModal({
         return true;
       }
     } catch {
-      // Intentar respaldo
+      // Respaldo con textarea temporal
     }
     try {
       const temp = document.createElement('textarea');
@@ -163,35 +158,6 @@ export function WhatsAppShareModal({
     }
   }
 
-  async function handleShareImage(card: GeneratedCardResult, includeStatusCaption = false) {
-    if (canShareFileNatively(card.file)) {
-      try {
-        await navigator.share({
-          files: [card.file],
-          title: payload?.reference || APP_CONFIG.appName,
-          ...(includeStatusCaption && statusCaption ? { text: statusCaption } : {}),
-        });
-        return;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-      }
-    }
-    // En WebViews internos (WhatsApp/TikTok/Instagram/Facebook), a.download suele bloquearse en silencio:
-    // evitamos un mensaje falso de descarga exitosa y orientamos con claridad.
-    if (inAppBrowser) {
-      onShowNotice(
-        'Cómo guardar esta imagen',
-        'Mantén pulsada la imagen para guardarla en tu teléfono o ábrelo en Chrome / Safari.'
-      );
-      return;
-    }
-    triggerDownload(card);
-    onShowNotice(
-      'Imagen descargada',
-      'Ya está guardada en tu dispositivo para subirla a tu Estado o enviarla por WhatsApp.'
-    );
-  }
-
   function triggerDownload(card: GeneratedCardResult) {
     const a = document.createElement('a');
     a.href = card.previewUrl;
@@ -201,30 +167,63 @@ export function WhatsAppShareModal({
     document.body.removeChild(a);
   }
 
-  async function handleCopyText() {
+  async function handleShareStatus(card: GeneratedCardResult) {
+    if (canShareFileNatively(card.file)) {
+      try {
+        await navigator.share({
+          files: [card.file],
+          title: payload?.reference || APP_CONFIG.appName,
+          ...(statusCaption ? { text: statusCaption } : {}),
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+      }
+    }
+    if (inAppBrowser) {
+      onShowNotice(
+        'Cómo guardar esta imagen',
+        'Mantén pulsada la imagen para guardarla o ábrelo en Chrome / Safari.'
+      );
+      return;
+    }
+    triggerDownload(card);
+    onShowNotice('Imagen guardada', 'Lista para subirla a tu Estado de WhatsApp.');
+  }
+
+  function handleSavePng(card: GeneratedCardResult) {
+    if (inAppBrowser) {
+      onShowNotice(
+        'Cómo guardar esta imagen',
+        'Mantén pulsada la imagen para guardarla en tu teléfono.'
+      );
+      return;
+    }
+    triggerDownload(card);
+    onShowNotice('PNG guardado', 'La imagen ya está en tu dispositivo.');
+  }
+
+  async function handleCopyChatText() {
     const ok = await copyPlainTextSafe(chatText);
     if (ok) {
-      setCopiedText(true);
+      setCopiedChat(true);
       onShowNotice('Texto copiado', 'Listo para pegar en cualquier chat o grupo.');
-      window.setTimeout(() => setCopiedText(false), 3000);
+      window.setTimeout(() => setCopiedChat(false), 2600);
     } else {
-      onShowNotice('No se pudo copiar automáticamente', 'Puedes abrir WhatsApp directo con el botón.');
+      onShowNotice('No se pudo copiar', 'Puedes usar «Enviar por WhatsApp».');
     }
   }
 
   async function handleCopyStatusCaption() {
     const ok = await copyPlainTextSafe(statusCaption);
     if (ok) {
-      setCopiedStatusCaption(true);
-      onShowNotice('Texto de estado copiado', 'Ya puedes pegarlo como pie al subir tu estado.');
-      window.setTimeout(() => setCopiedStatusCaption(false), 3000);
+      setCopiedCaption(true);
+      onShowNotice('Texto copiado', 'Listo para pegar como pie de tu estado.');
+      window.setTimeout(() => setCopiedCaption(false), 2600);
     } else {
-      onShowNotice('No se pudo copiar automáticamente', 'Puedes seleccionar el texto manualmente.');
+      onShowNotice('No se pudo copiar', 'Intenta de nuevo en un momento.');
     }
   }
-
-  const storySupportsNativeShare = storyCard ? canShareFileNatively(storyCard.file) : false;
-  const squareSupportsNativeShare = squareCard ? canShareFileNatively(squareCard.file) : false;
 
   return (
     <div
@@ -236,7 +235,7 @@ export function WhatsAppShareModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-sheet">
+      <div className="modal-sheet wa-modal-sheet">
         <div className="modal-header">
           <h2 id="wa-modal-title" className="modal-title">
             Compartir en WhatsApp
@@ -252,195 +251,111 @@ export function WhatsAppShareModal({
           </button>
         </div>
 
-        {/* Selector limpio de 2 opciones únicas */}
-        <div className="modal-tabs" role="tablist" aria-label="Formato para compartir">
+        {/* Control segmentado compacto en una sola línea */}
+        <div className="wa-segmented-tabs" role="tablist" aria-label="Formato para compartir">
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'story'}
-            className="modal-tab-btn"
+            className="wa-segmented-btn"
             data-active={mode === 'story' ? 'true' : 'false'}
             onClick={() => setMode('story')}
           >
-            Para mi Estado
+            Estado
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'chat'}
-            className="modal-tab-btn"
+            className="wa-segmented-btn"
             data-active={mode === 'chat' ? 'true' : 'false'}
             onClick={() => setMode('chat')}
           >
-            Para un grupo o chat
+            Chat
           </button>
         </div>
 
-        {/* Opción 1: Subir al estado (tarjeta 9:16 + caption dinámico acorde al tema) */}
+        {/* Pestaña Estado: tarjeta 9:16 flotante sin doble caja + acciones limpias en 1 línea */}
         {mode === 'story' && (
-          <div className="modal-body" role="tabpanel">
-            <p className="helper-text" style={{ padding: 0 }}>
-              Tarjeta vertical (9:16) y texto acorde al tema para subir a tu estado. Nunca incluye tus mensajes privados.
-            </p>
-
-            <div className="card-preview-frame card-preview-story">
-              {generatingStory && <span className="helper-text">Preparando tarjeta 9:16…</span>}
+          <div className="modal-body wa-modal-body" role="tabpanel">
+            <div className="wa-story-stage">
+              {generatingStory && <span className="helper-text">Preparando tarjeta…</span>}
               {!generatingStory && storyCard && (
                 <img
                   src={storyCard.previewUrl}
-                  alt={`Tarjeta vertical con ${payload.reference || APP_CONFIG.appName}`}
-                  className="card-preview-img"
+                  alt={`Tarjeta 9:16 con ${payload.reference || APP_CONFIG.appName}`}
+                  className="wa-story-preview-img"
                 />
               )}
             </div>
 
             {storyCard && (
-              <div className="modal-actions-stack">
-                {inAppBrowser && !storySupportsNativeShare ? (
+              <div className="wa-actions-stack">
+                {inAppBrowser && !canShareFileNatively(storyCard.file) ? (
                   <p className="fallback-gentle-banner" role="status">
-                    Mantén pulsada la imagen para guardarla en tu teléfono, o ábrelo en Chrome / Safari.
+                    Mantén pulsada la imagen para guardarla, o ábrelo en Chrome / Safari.
                   </p>
-                ) : storySupportsNativeShare ? (
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => handleShareImage(storyCard, true)}
-                  >
-                    <ShareIcon size={18} />
-                    <span>Subir al estado / compartir</span>
-                  </button>
                 ) : (
                   <button
                     type="button"
-                    className="btn-primary"
-                    onClick={() => handleShareImage(storyCard, true)}
+                    className="btn-primary wa-action-full"
+                    onClick={() => handleShareStatus(storyCard)}
                   >
-                    <DownloadIcon size={18} />
-                    <span>Descargar imagen (9:16)</span>
+                    <ShareIcon size={17} />
+                    <span>Compartir en Estado</span>
                   </button>
                 )}
 
-                <div className="modal-actions-row">
+                <div className="wa-actions-pair">
                   <button
                     type="button"
-                    className="btn-secondary"
+                    className="btn-secondary wa-action-half"
                     onClick={handleCopyStatusCaption}
                   >
-                    <CopyIcon size={16} />
-                    <span>{copiedStatusCaption ? 'Texto copiado' : 'Copiar texto para estado'}</span>
+                    <CopyIcon size={15} />
+                    <span>{copiedCaption ? 'Copiado' : 'Copiar texto'}</span>
                   </button>
 
-                  {storySupportsNativeShare && !inAppBrowser ? (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => {
-                        triggerDownload(storyCard);
-                        onShowNotice('Imagen descargada', 'Guardada en tu dispositivo.');
-                      }}
-                    >
-                      <DownloadIcon size={17} />
-                      <span>Descargar PNG</span>
-                    </button>
-                  ) : (
-                    <a
-                      href={deepLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-secondary modal-link-btn"
-                    >
-                      <ShareIcon size={17} />
-                      <span>Abrir WhatsApp</span>
-                    </a>
-                  )}
+                  <button
+                    type="button"
+                    className="btn-secondary wa-action-half"
+                    onClick={() => handleSavePng(storyCard)}
+                  >
+                    <DownloadIcon size={15} />
+                    <span>Guardar PNG</span>
+                  </button>
                 </div>
               </div>
             )}
           </div>
         )}
 
-        {/* Opción 2: Texto bien formateado + tarjeta cuadrada 1:1 opcional */}
+        {/* Pestaña Chat: burbuja fiel de WhatsApp + acciones en 1 línea */}
         {mode === 'chat' && (
-          <div className="modal-body" role="tabpanel">
-            <p className="helper-text" style={{ padding: 0 }}>
-              Texto listo para enviar a un chat o grupo (solo cita verificada, frase general y enlace).
-            </p>
+          <div className="modal-body wa-modal-body" role="tabpanel">
+            <div className="wa-chat-bubble-wrap">
+              <pre className="wa-chat-bubble">{renderWhatsAppBubblePreview(chatText)}</pre>
+            </div>
 
-            <pre className="chat-preview-box">{chatText}</pre>
-
-            <div className="modal-actions-row">
+            <div className="wa-actions-pair wa-actions-chat">
               <a
                 href={deepLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-primary modal-link-btn"
+                className="btn-primary modal-link-btn wa-action-half"
               >
-                <ShareIcon size={18} />
-                <span>Abrir en WhatsApp</span>
+                <ShareIcon size={16} />
+                <span>Enviar por WhatsApp</span>
               </a>
 
-              <button type="button" className="btn-secondary" onClick={handleCopyText}>
-                <CopyIcon size={17} />
-                <span>{copiedText ? 'Copiado' : 'Copiar texto'}</span>
+              <button
+                type="button"
+                className="btn-secondary wa-action-half"
+                onClick={handleCopyChatText}
+              >
+                <CopyIcon size={15} />
+                <span>{copiedChat ? 'Copiado' : 'Copiar texto'}</span>
               </button>
-            </div>
-
-            <div className="square-card-section">
-              {!squareCard && (
-                <button
-                  type="button"
-                  className="discrete-action-link"
-                  onClick={handleGenerateSquareCard}
-                  disabled={generatingSquare}
-                >
-                  {generatingSquare
-                    ? 'Generando tarjeta cuadrada (1:1)…'
-                    : 'También puedes generar tarjeta cuadrada (1:1) como imagen'}
-                </button>
-              )}
-
-              {squareCard && (
-                <div className="square-card-ready">
-                  <div className="card-preview-frame card-preview-square">
-                    <img
-                      src={squareCard.previewUrl}
-                      alt={`Tarjeta cuadrada con ${payload.reference || APP_CONFIG.appName}`}
-                      className="card-preview-img"
-                    />
-                  </div>
-                  {inAppBrowser && !squareSupportsNativeShare ? (
-                    <p className="fallback-gentle-banner" role="status">
-                      Mantén pulsada la imagen para guardarla en tu teléfono, o toca los tres puntos (⋮) → Abrir en Chrome / Safari.
-                    </p>
-                  ) : (
-                    <div className="modal-actions-row">
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        onClick={() => handleShareImage(squareCard)}
-                      >
-                        {squareSupportsNativeShare ? <ShareIcon size={17} /> : <DownloadIcon size={17} />}
-                        <span>
-                          {squareSupportsNativeShare ? 'Compartir imagen 1:1' : 'Descargar imagen 1:1'}
-                        </span>
-                      </button>
-                      {squareSupportsNativeShare && !inAppBrowser && (
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={() => {
-                            triggerDownload(squareCard);
-                            onShowNotice('Imagen descargada', 'Guardada en tu dispositivo.');
-                          }}
-                        >
-                          <DownloadIcon size={17} />
-                          <span>Descargar</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
           </div>
         )}

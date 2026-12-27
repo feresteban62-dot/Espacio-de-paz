@@ -13,6 +13,14 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>
 );
 
+// Desvanecer la cortina de apertura adaptativa suavemente tras el primer pintado
+requestAnimationFrame(() => {
+  const hideSplash = (window as Window & { __edpHideSplash?: () => void }).__edpHideSplash;
+  if (typeof hideSplash === 'function') {
+    hideSplash();
+  }
+});
+
 // Registrar Service Worker para lectura bíblica offline tras la primera carga
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

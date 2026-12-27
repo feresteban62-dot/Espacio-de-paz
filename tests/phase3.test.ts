@@ -189,7 +189,7 @@ test('10. Privacidad WhatsApp: jamás incluye mensajes personales, notas privada
   assert.ok(deepLink.startsWith('https://wa.me/?text='));
 
   const swSource = await fs.readFile(path.join(ROOT, 'public/sw.js'), 'utf8');
-  assert.match(swSource, /edp-shell-v6/);
+  assert.match(swSource, /edp-shell-v7/);
   assert.match(swSource, /\/fonts\/lora-latin-400-normal\.woff2/);
   assert.match(swSource, /url\.pathname\.startsWith\(['"]\/api\/['"]\)\)\s*return;/);
   assert.match(swSource, /url\.pathname\.startsWith\(['"]\/audio\/['"]\)/);
@@ -726,7 +726,7 @@ test('21. Versículo raro sin nota offline devuelve invitación serena del capí
 });
 
 test('22. PWA estricta (manifest id/icons, WebViews WhatsApp/Telegram/wv, Chrome Intent) y tono dinámico de WhatsApp/Estados', async () => {
-  // Manifest estrictamente instalable en Chrome Android
+  // Manifest estrictamente instalable en Chrome Android con fondo oscuro exacto de dove-dark
   const manifest = JSON.parse(
     await fs.readFile(path.join(ROOT, 'public/manifest.webmanifest'), 'utf8')
   ) as {
@@ -734,12 +734,16 @@ test('22. PWA estricta (manifest id/icons, WebViews WhatsApp/Telegram/wv, Chrome
     start_url?: string;
     scope?: string;
     display?: string;
+    background_color?: string;
+    theme_color?: string;
     icons?: Array<{ sizes?: string; purpose?: string }>;
   };
   assert.equal(manifest.id, '/');
   assert.equal(manifest.start_url, '/');
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.background_color, '#101527');
+  assert.equal(manifest.theme_color, '#101527');
   assert.ok(manifest.icons?.some((i) => i.sizes === '192x192' && i.purpose === 'any'));
   assert.ok(manifest.icons?.some((i) => i.sizes === '192x192' && i.purpose === 'maskable'));
   assert.ok(manifest.icons?.some((i) => i.sizes === '512x512' && i.purpose === 'any'));
@@ -789,23 +793,36 @@ test('22. PWA estricta (manifest id/icons, WebViews WhatsApp/Telegram/wv, Chrome
     '¿Cómo te llega esto hoy?'
   );
 
-  // Burbuja dinámica de WhatsApp y caption de Estado (sin debug ni ?debug=1)
+  // Burbuja dinámica de WhatsApp y caption de Estado (sin debug, sin · ONBV, sin texto SEO robótico)
   const payload: PublicSharePayload = {
-    reference: 'Filipenses 4:6-7',
+    reference: 'Filipenses 4:6-7 · ONBV',
     verseText: 'No se preocupen por nada; más bien, oren y pídanle a Dios todo lo que necesiten.',
     whatsappSummary: 'Soltar lo que pesa en oración trae calma verdadera. Origen: primary Detalle: test',
     fallbackId: 'paz',
     siteUrl: 'https://espacio-de-paz.vercel.app/?debug=1',
   };
   const waMsg = buildWhatsAppChatText(payload);
-  assert.match(waMsg, /🕊️ \*Espacio de Paz\* — Una palabra para hoy 🌿/);
-  assert.match(waMsg, /— Filipenses 4:6-7/);
-  assert.match(waMsg, /Respira hondo hoy\./);
-  assert.match(waMsg, /https:\/\/espacio-de-paz\.vercel\.app$/);
+  assert.match(waMsg, /^🕊️ \*Espacio de Paz\*/);
+  assert.match(waMsg, /— Filipenses 4:6-7(?:\n|$)/);
+  assert.equal(/ONBV/i.test(waMsg), false);
+  assert.match(waMsg, /Respira hondo hoy\. 🌿/);
+  assert.match(waMsg, /\n\nhttps:\/\/espacio-de-paz\.vercel\.app$/);
   assert.equal(/Origen:|Detalle:|debugError|\?debug=/i.test(waMsg), false);
 
   const caption = buildStatusCaptionText(payload);
-  assert.match(caption, /🕊️/);
-  assert.match(caption, /Respira hondo hoy\./);
-  assert.equal(/Origen:|Detalle:|debugError|\?debug=/i.test(caption), false);
+  assert.equal(caption, '🕊️ Filipenses 4:6-7 · espacio-de-paz.vercel.app');
+  assert.equal(caption.includes('\n'), false);
+  assert.ok(caption.length <= 58);
+  assert.equal(/ONBV|Origen:|Detalle:|debugError|\?debug=/i.test(caption), false);
+
+  // Versículo suelto o con plantilla SEO robótica omite por completo el párrafo de reflexión
+  const seoTaintedVerse: PublicSharePayload = {
+    reference: 'Salmo 23:1 · ONBV',
+    verseText: 'El Señor es mi pastor, nada me falta.',
+    whatsappSummary: 'Descubre el contexto y el significado profundo de Salmo 23:1 para tu vida diaria.',
+    siteUrl: 'https://espacio-de-paz.vercel.app',
+  };
+  const cleanVerseMsg = buildWhatsAppChatText(seoTaintedVerse);
+  assert.equal(/Descubre el contexto/i.test(cleanVerseMsg), false);
+  assert.equal(cleanVerseMsg.split('\n\n').length, 4);
 });

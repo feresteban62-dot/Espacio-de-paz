@@ -114,12 +114,11 @@ export const APP_CONFIG: AppConfig = {
     },
   },
   openGraph: {
-    title: `${PROVISIONAL_APP_NAME} · Lectura bíblica y acompañamiento en español`,
-    description:
-      'Un espacio sereno, gratuito y sin anuncios para leer la Biblia en español y recibir una palabra de aliento, incluso sin conexión.',
+    title: PROVISIONAL_APP_NAME,
+    description: 'Un rincón sereno para leer la Biblia y encontrar una palabra para hoy.',
     type: 'website',
-    image: BASE_SITE_URL ? `${BASE_SITE_URL}/og-card.png` : '/og-card.png',
-    imageAlt: `${PROVISIONAL_APP_NAME} — Lectura bíblica y acompañamiento en español`,
+    image: BASE_SITE_URL ? `${BASE_SITE_URL}/og-cover-v2.png` : 'https://espacio-de-paz.vercel.app/og-cover-v2.png',
+    imageAlt: `${PROVISIONAL_APP_NAME} — Una palabra serena para cada día`,
     locale: 'es_ES',
   },
   bible: {

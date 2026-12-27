@@ -11,6 +11,7 @@ dist/
 
 # Archivos temporales de descarga de la Biblia (se conserva el JSON auditado en public/data/bible/)
 scripts/.cache/
+assets-src/
 .vercel/
 .DS_Store
 Thumbs.db

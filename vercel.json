@@ -51,7 +51,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|data/bible/|fonts/|audio/|icons/|assets/|sw\\.js$|manifest\\.webmanifest$|favicon\\.svg$|og-card\\.png$).*)",
+      "source": "/((?!api/|data/bible/|fonts/|audio/|icons/|splash/|assets/|sw\\.js$|manifest\\.webmanifest$|og-cover-v2\\.png$).*)",
       "destination": "/index.html"
     }
   ]

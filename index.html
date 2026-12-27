@@ -6,9 +6,10 @@
     <title>Espacio de Paz · Lectura bíblica y acompañamiento en español</title>
     <meta
       name="description"
-      content="Un espacio sereno, gratuito y sin anuncios para leer la Biblia en español y recibir una palabra de aliento, incluso sin conexión."
+      content="Un rincón sereno para leer la Biblia y encontrar una palabra para hoy."
     />
-    <meta name="theme-color" content="#F6F1E7" id="meta-theme-color" />
+    <meta name="theme-color" content="#101527" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F8F4EE" media="(prefers-color-scheme: light)" />
     <meta name="color-scheme" content="light dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -23,54 +24,307 @@
       crossorigin
     />
 
-    <!-- PWA Manifest e íconos -->
+    <!-- PWA Manifest, favicons duales e ícono iOS -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="64x64"
+      href="/icons/favicon-dark.png"
+      media="(prefers-color-scheme: dark)"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="64x64"
+      href="/icons/favicon-light.png"
+      media="(prefers-color-scheme: light)"
+    />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+
+    <!-- iOS apple-touch-startup-image (tamaños modernos más comunes, variantes dark y light) -->
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/apple-splash-1290x2796-dark.jpg"
+      media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/apple-splash-1290x2796-light.jpg"
+      media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/apple-splash-1179x2556-dark.jpg"
+      media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/apple-splash-1179x2556-light.jpg"
+      media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/apple-splash-1170x2532-dark.jpg"
+      media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/apple-splash-1170x2532-light.jpg"
+      media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/apple-splash-750x1334-dark.jpg"
+      media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/apple-splash-750x1334-light.jpg"
+      media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)"
+    />
 
     <!-- Open Graph (WhatsApp, TikTok, Facebook, Telegram) -->
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_ES" />
     <meta property="og:site_name" content="Espacio de Paz" />
-    <meta property="og:title" content="Espacio de Paz · Lectura bíblica y acompañamiento en español" />
+    <meta property="og:title" content="Espacio de Paz" />
     <meta
       property="og:description"
-      content="Un espacio sereno, gratuito y sin anuncios para leer la Biblia en español y recibir una palabra de aliento, incluso sin conexión."
+      content="Un rincón sereno para leer la Biblia y encontrar una palabra para hoy."
     />
-    <meta property="og:url" content="__SITE_URL__/" />
-    <meta property="og:image" content="__SITE_URL__/og-card.png" />
+    <meta property="og:url" content="https://espacio-de-paz.vercel.app/" />
+    <meta property="og:image" content="https://espacio-de-paz.vercel.app/og-cover-v2.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Espacio de Paz — Lectura bíblica y acompañamiento en español"
+      content="Espacio de Paz — Una palabra serena para cada día"
     />
 
     <!-- Tarjeta Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Espacio de Paz · Lectura bíblica y acompañamiento en español" />
+    <meta name="twitter:title" content="Espacio de Paz" />
     <meta
       name="twitter:description"
-      content="Un espacio sereno, gratuito y sin anuncios para leer la Biblia en español y recibir una palabra de aliento."
+      content="Un rincón sereno para leer la Biblia y encontrar una palabra para hoy."
     />
-    <meta name="twitter:image" content="__SITE_URL__/og-card.png" />
+    <meta name="twitter:image" content="https://espacio-de-paz.vercel.app/og-cover-v2.png" />
 
-    <!-- Evitar destello de tema al cargar + capturar beforeinstallprompt globalmente antes de montar React -->
+    <!-- Cortina de apertura adaptativa (fuera de React, 0 parpadeo) -->
+    <style id="edp-splash-style">
+      #edp-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: calc(2rem + env(safe-area-inset-top, 0px)) 1.5rem
+          calc(2.5rem + env(safe-area-inset-bottom, 0px));
+        background: linear-gradient(180deg, #101527 0%, #19223a 100%);
+        color: #fbf5f0;
+        opacity: 1;
+        transition: opacity 350ms cubic-bezier(0.22, 1, 0.36, 1);
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      html[data-splash-theme='light'] #edp-splash {
+        background: linear-gradient(180deg, #f8f4ee 0%, #eee6d8 100%);
+        color: #1e2430;
+      }
+
+      #edp-splash.edp-splash-hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .edp-splash-emblem {
+        position: relative;
+        width: 154px;
+        height: 154px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.5rem;
+      }
+
+      .edp-splash-halo {
+        position: absolute;
+        inset: -56px;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle,
+          rgba(218, 178, 108, 0.24) 0%,
+          rgba(218, 178, 108, 0.08) 42%,
+          rgba(218, 178, 108, 0) 72%
+        );
+        pointer-events: none;
+      }
+
+      html[data-splash-theme='light'] .edp-splash-halo {
+        background: radial-gradient(
+          circle,
+          rgba(196, 152, 82, 0.22) 0%,
+          rgba(196, 152, 82, 0.08) 44%,
+          rgba(196, 152, 82, 0) 74%
+        );
+      }
+
+      .edp-splash-ring {
+        position: absolute;
+        border-radius: 50%;
+        border: 1px solid rgba(216, 176, 108, 0.16);
+        pointer-events: none;
+      }
+
+      .edp-splash-ring-1 {
+        inset: 4px;
+      }
+
+      .edp-splash-ring-2 {
+        inset: -20px;
+        border-color: rgba(216, 176, 108, 0.09);
+      }
+
+      html[data-splash-theme='light'] .edp-splash-ring {
+        border-color: rgba(154, 111, 50, 0.16);
+      }
+
+      html[data-splash-theme='light'] .edp-splash-ring-2 {
+        border-color: rgba(154, 111, 50, 0.09);
+      }
+
+      .edp-splash-dove {
+        position: relative;
+        width: 108px;
+        height: 108px;
+        object-fit: contain;
+        display: block;
+      }
+
+      .edp-splash-title {
+        margin: 0;
+        font-family: 'Lora', 'Iowan Old Style', Georgia, serif;
+        font-size: 1.72rem;
+        font-weight: 500;
+        letter-spacing: 0.015em;
+        color: #fbf5f0;
+        text-align: center;
+      }
+
+      html[data-splash-theme='light'] .edp-splash-title {
+        color: #1e2430;
+      }
+
+      .edp-splash-sub {
+        margin: 0.45rem 0 0;
+        font-family: 'Lora', 'Iowan Old Style', Georgia, serif;
+        font-style: italic;
+        font-size: 0.94rem;
+        color: rgba(216, 176, 108, 0.88);
+        text-align: center;
+      }
+
+      html[data-splash-theme='light'] .edp-splash-sub {
+        color: #8b6430;
+      }
+
+      .edp-splash-progress {
+        margin-top: 2rem;
+        width: 96px;
+        height: 2px;
+        border-radius: 999px;
+        background: rgba(216, 176, 108, 0.18);
+        overflow: hidden;
+      }
+
+      html[data-splash-theme='light'] .edp-splash-progress {
+        background: rgba(154, 111, 50, 0.18);
+      }
+
+      .edp-splash-progress-bar {
+        width: 100%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(216, 176, 108, 0.45), #d8b06c);
+        transform-origin: left center;
+        animation: edpSplashProgress 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+
+      html[data-splash-theme='light'] .edp-splash-progress-bar {
+        background: linear-gradient(90deg, rgba(154, 111, 50, 0.45), #9a6f32);
+      }
+
+      @keyframes edpSplashProgress {
+        from {
+          transform: scaleX(0.14);
+        }
+        to {
+          transform: scaleX(1);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #edp-splash {
+          transition: opacity 150ms linear;
+        }
+        .edp-splash-progress-bar {
+          animation: none;
+          transform: scaleX(1);
+        }
+      }
+    </style>
+
+    <!-- Tema inicial + cortina sin parpadeo + captura temprana de beforeinstallprompt -->
     <script>
       (function () {
+        var splashTheme = 'dark';
         try {
           var savedTheme = localStorage.getItem('edp_theme');
-          var theme = savedTheme === 'night' || savedTheme === 'day' ? savedTheme : 'day';
-          document.documentElement.setAttribute('data-theme', theme);
-          var meta = document.getElementById('meta-theme-color');
-          if (meta) meta.setAttribute('content', theme === 'night' ? '#10141B' : '#F6F1E7');
+          if (savedTheme === 'night' || savedTheme === 'day') {
+            splashTheme = savedTheme === 'night' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+          } else {
+            var prefersDark =
+              typeof window.matchMedia === 'function' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches;
+            splashTheme = prefersDark ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', 'day');
+          }
+          document.documentElement.setAttribute('data-splash-theme', splashTheme);
+
           var savedScale = parseFloat(localStorage.getItem('edp_font_scale') || '1');
           if (!isNaN(savedScale) && savedScale >= 0.85 && savedScale <= 1.45) {
             document.documentElement.style.setProperty('--font-scale', String(savedScale));
           }
-        } catch (e) {}
+        } catch (e) {
+          document.documentElement.setAttribute('data-splash-theme', splashTheme);
+        }
+
+        window.__edpSplashStart = Date.now();
+        window.__edpSplashDone = false;
+        window.__edpHideSplash = function () {
+          if (window.__edpSplashDone) return;
+          window.__edpSplashDone = true;
+          var el = document.getElementById('edp-splash');
+          if (!el) return;
+          var elapsed = Date.now() - (window.__edpSplashStart || 0);
+          var minHold = 460;
+          var wait = Math.max(0, minHold - elapsed);
+          window.setTimeout(function () {
+            el.classList.add('edp-splash-hidden');
+            window.setTimeout(function () {
+              if (el.parentNode) el.parentNode.removeChild(el);
+            }, 380);
+          }, wait);
+        };
+
         try {
           window.__edpDeferredInstallPrompt = null;
           window.__edpAppInstalled = false;
@@ -87,6 +341,42 @@
     </script>
   </head>
   <body>
+    <div id="edp-splash" aria-hidden="true">
+      <div class="edp-splash-emblem">
+        <span class="edp-splash-halo"></span>
+        <span class="edp-splash-ring edp-splash-ring-1"></span>
+        <span class="edp-splash-ring edp-splash-ring-2"></span>
+        <img
+          id="edp-splash-dove-img"
+          class="edp-splash-dove"
+          src="/icons/dove-mark.png"
+          alt=""
+          width="108"
+          height="108"
+          decoding="sync"
+        />
+      </div>
+      <p class="edp-splash-title">Espacio de Paz</p>
+      <p class="edp-splash-sub">Tu refugio diario de serenidad</p>
+      <div class="edp-splash-progress">
+        <div class="edp-splash-progress-bar"></div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        try {
+          var isLight = document.documentElement.getAttribute('data-splash-theme') === 'light';
+          var img = document.getElementById('edp-splash-dove-img');
+          if (img && isLight) {
+            img.src = '/icons/dove-light-mark.png';
+          }
+          window.setTimeout(function () {
+            if (typeof window.__edpHideSplash === 'function') window.__edpHideSplash();
+          }, 2400);
+        } catch (e) {}
+      })();
+    </script>
+
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

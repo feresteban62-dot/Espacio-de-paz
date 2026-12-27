@@ -439,7 +439,7 @@ function buildLocalVerseStudyFallback(verseCtx: VerseUnderstandContext): {
       practicalStep: '',
       outline: { title: '', hook: '', points: [], closing: '' },
       optionalPrayer: '',
-      whatsappSummary: `Un pasaje para meditar hoy: ${verseCtx.reference}.`,
+      whatsappSummary: '',
     },
   };
 }
